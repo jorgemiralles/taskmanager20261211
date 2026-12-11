@@ -1,0 +1,16 @@
+{
+  "name": "taskmanager-e2e",
+  "private": true,
+  "description": "Dev-only E2E test tooling for the static task manager app",
+  "scripts": {
+    "bddgen": "node node_modules/playwright-bdd/dist/cli/index.js",
+    "test": "node node_modules/playwright-bdd/dist/cli/index.js && node node_modules/@playwright/test/cli.js test",
+    "test:ui": "node node_modules/playwright-bdd/dist/cli/index.js && node node_modules/@playwright/test/cli.js test --ui",
+    "test:ui:serve": "node node_modules/playwright-bdd/dist/cli/index.js && node node_modules/@playwright/test/cli.js test --ui --ui-host=0.0.0.0 --ui-port=9323",
+    "report": "node node_modules/@playwright/test/cli.js show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "playwright-bdd": "^9.2.1"
+  }
+}

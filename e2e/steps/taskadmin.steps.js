@@ -1,0 +1,195 @@
+// Step definitions for specs/start/taskadmin.feature.
+const { expect } = require('@playwright/test');
+const { createBdd, test: base } = require('playwright-bdd');
+
+// `scenario` holds state shared between the steps of one scenario.
+const test = base.extend({
+  scenario: async ({}, use) => {
+    await use({ seededTasks: [], taskToDelete: null });
+  },
+});
+
+const { Given, When, Then } = createBdd(test);
+
+const STORAGE_KEY = 'taskadmin.tasks';
+
+// --- Helpers ---
+
+// Seeds through TaskService.create so seeded data passes the app's own validation.
+async function seedTasks(page, scenario, tasks) {
+  const errors = await page.evaluate((list) => {
+    return list.flatMap((task) => {
+      const result = window.TaskService.create(task);
+      return result.ok ? [] : result.errors;
+    });
+  }, tasks);
+  expect(errors, 'seeded tasks should be valid').toEqual([]);
+  scenario.seededTasks.push(...tasks);
+  await page.reload();
+}
+
+async function storedTaskCount(page) {
+  return page.evaluate((key) => JSON.parse(localStorage.getItem(key) || '[]').length, STORAGE_KEY);
+}
+
+function taskRows(page) {
+  return page.locator('#task-rows tr');
+}
+
+function taskRow(page, title) {
+  return taskRows(page).filter({ has: page.getByRole('link', { name: title, exact: true }) });
+}
+
+function isRealDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value);
+}
+
+async function setDate(page, value) {
+  const dateInput = page.getByLabel('Date');
+  if (value === '' || isRealDate(value)) {
+    await dateInput.fill(value);
+    return;
+  }
+  // A native date input blanks values that are not real dates, so switch it to a text
+  // input to submit the raw value, as the manual check in spec.md §9 does.
+  await dateInput.evaluate((input, raw) => {
+    input.type = 'text';
+    input.value = raw;
+  }, value);
+}
+
+// --- Background / preconditions ---
+
+Given('I am on the task list page', async ({ page }) => {
+  await page.goto('/#/');
+  await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
+});
+
+Given('the following tasks exist:', async ({ page, scenario }, table) => {
+  await seedTasks(page, scenario, table.hashes());
+});
+
+Given('a task exists with the following details:', async ({ page, scenario }, table) => {
+  await seedTasks(page, scenario, [table.rowsHash()]);
+});
+
+Given('a task titled {string} exists', async ({ page, scenario }, title) => {
+  await seedTasks(page, scenario, [{ title, date: '2026-12-10', description: '', status: 'Pending' }]);
+});
+
+Given('no tasks exist', async ({ page }) => {
+  await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
+  await page.reload();
+});
+
+// --- Actions ---
+
+When('I create a task with the following details:', async ({ page }, table) => {
+  const task = table.rowsHash();
+  await page.getByRole('link', { name: '+ New task' }).click();
+  await expect(page.getByRole('heading', { name: 'New task', level: 1 })).toBeVisible();
+
+  await page.getByLabel('Title').fill(task.title || '');
+  await setDate(page, task.date || '');
+  await page.getByLabel('Description').fill(task.description || '');
+  if (task.status) await page.getByLabel('Status').selectOption(task.status);
+
+  await page.getByRole('button', { name: 'Create task' }).click();
+});
+
+When('I view the task list', async ({ page }) => {
+  await page.goto('/#/');
+  await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
+});
+
+When('I open the task {string}', async ({ page }, title) => {
+  await page.getByRole('link', { name: title, exact: true }).click();
+});
+
+When('I delete the task {string}', async ({ page, scenario }, title) => {
+  // window.confirm blocks the click until answered, and the next step decides the answer,
+  // so the click itself happens in the confirm/cancel step.
+  await expect(taskRow(page, title)).toHaveCount(1);
+  scenario.taskToDelete = title;
+});
+
+When('I confirm the deletion', async ({ page, scenario }) => {
+  await clickDeleteAndAnswer(page, scenario.taskToDelete, true);
+});
+
+When('I cancel the deletion', async ({ page, scenario }) => {
+  await clickDeleteAndAnswer(page, scenario.taskToDelete, false);
+});
+
+async function clickDeleteAndAnswer(page, title, accept) {
+  page.once('dialog', async (dialog) => {
+    expect(dialog.type()).toBe('confirm');
+    expect(dialog.message()).toBe(`Delete task "${title}"? This cannot be undone.`);
+    await (accept ? dialog.accept() : dialog.dismiss());
+  });
+  await page.getByRole('button', { name: `Delete task ${title}`, exact: true }).click();
+}
+
+// --- Outcomes ---
+
+Then('I should see a confirmation that the task was created', async ({ page }) => {
+  await expect(page.getByRole('status')).toHaveText('Task created');
+});
+
+Then('I should see a confirmation that the task was deleted', async ({ page }) => {
+  await expect(page.getByRole('status')).toHaveText('Task deleted');
+});
+
+Then('the task list should contain a task titled {string}', async ({ page }, title) => {
+  await expect(taskRow(page, title)).toHaveCount(1);
+});
+
+Then('the task list should not contain a task titled {string}', async ({ page }, title) => {
+  await expect(taskRow(page, title)).toHaveCount(0);
+});
+
+Then('I should see the error {string}', async ({ page }, message) => {
+  await expect(page.getByRole('alert')).toContainText(message);
+});
+
+Then('the task should not be created', async ({ page }) => {
+  await expect(page.getByRole('heading', { name: 'New task', level: 1 })).toBeVisible();
+  expect(await storedTaskCount(page)).toBe(0);
+});
+
+Then('I should see {int} tasks', async ({ page }, count) => {
+  await expect(taskRows(page)).toHaveCount(count);
+});
+
+Then('each task should show its title, date and status', async ({ page, scenario }) => {
+  for (const task of scenario.seededTasks) {
+    const cells = taskRow(page, task.title).locator('td');
+    await expect(cells.nth(0)).toHaveText(task.title);
+    await expect(cells.nth(1)).toHaveText(task.date);
+    await expect(cells.nth(2)).toHaveText(task.status);
+  }
+});
+
+Then('I should see the title {string}', async ({ page }, title) => {
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+});
+
+Then('I should see the date {string}', async ({ page }, date) => {
+  await expect(page.locator('#detail-date')).toHaveText(date);
+});
+
+Then('I should see the description {string}', async ({ page }, description) => {
+  await expect(page.locator('#detail-description')).toHaveText(description);
+});
+
+Then('I should see the status {string}', async ({ page }, status) => {
+  await expect(page.locator('#detail-status')).toHaveText(status);
+});
+
+Then('I should see the message {string}', async ({ page }, message) => {
+  await expect(page.getByText(message, { exact: true })).toBeVisible();
+});
+
+module.exports = { test };
