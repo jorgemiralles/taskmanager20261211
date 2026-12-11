@@ -6,8 +6,7 @@ Guidance for AI coding agents (Claude Code, Codex, Copilot, etc.) working in thi
 
 **taskmanager**: a task management application that lets users keep track of the work they
 need to do. The project was started on 2026-12-11 and is a static web app
-(HTML, CSS and vanilla JavaScript) that stores tasks in the browser's `localStorage`. No source
-code has been written yet.
+(HTML, CSS and vanilla JavaScript) that stores tasks in the browser's `localStorage`.
 
 ### Scope
 
@@ -43,7 +42,7 @@ specs first when requirements change.
 
 - [x] Write initial Gherkin spec (`specs/start/taskadmin.feature`)
 - [x] Choose tech stack and write technical spec (`specs/start/spec.md`)
-- [ ] Implement the app
+- [x] Implement the app
 
 ## Tech stack
 

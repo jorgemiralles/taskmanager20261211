@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Task Manager</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="site-header__title" href="#/">Task Manager</a>
+      <a class="button button--primary" href="#/new">+ New task</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="notification" class="notification" role="status" aria-live="polite"></div>
+
+    <!-- Task list -->
+    <section id="view-list" class="view" aria-labelledby="list-heading" hidden>
+      <h1 id="list-heading" tabindex="-1">Tasks</h1>
+      <p id="empty-message" class="empty" hidden>No tasks yet</p>
+      <table id="task-table" class="task-table" hidden>
+        <thead>
+          <tr>
+            <th scope="col">Title</th>
+            <th scope="col">Date</th>
+            <th scope="col">Status</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody id="task-rows"></tbody>
+      </table>
+    </section>
+
+    <!-- Create task -->
+    <section id="view-new" class="view" aria-labelledby="new-heading" hidden>
+      <h1 id="new-heading" tabindex="-1">New task</h1>
+
+      <div id="form-errors" class="error-summary" role="alert" hidden>
+        <p class="error-summary__title">Please fix the following:</p>
+        <ul id="form-error-list"></ul>
+      </div>
+
+      <form id="task-form" class="task-form" novalidate>
+        <div class="field">
+          <label for="field-title">Title</label>
+          <input id="field-title" name="title" type="text" maxlength="100" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="field-date">Date</label>
+          <input id="field-date" name="date" type="date">
+        </div>
+        <div class="field">
+          <label for="field-description">Description</label>
+          <textarea id="field-description" name="description" maxlength="1000" rows="4"></textarea>
+        </div>
+        <div class="field">
+          <label for="field-status">Status</label>
+          <select id="field-status" name="status"></select>
+        </div>
+        <div class="actions">
+          <button type="submit" class="button button--primary">Create task</button>
+          <a class="button" href="#/">Cancel</a>
+        </div>
+      </form>
+    </section>
+
+    <!-- Task detail -->
+    <section id="view-detail" class="view" aria-labelledby="detail-heading" hidden>
+      <h1 id="detail-heading" tabindex="-1"></h1>
+      <dl class="detail">
+        <dt>Date</dt>
+        <dd id="detail-date"></dd>
+        <dt>Status</dt>
+        <dd><span id="detail-status" class="status"></span></dd>
+        <dt>Description</dt>
+        <dd id="detail-description" class="detail__description"></dd>
+      </dl>
+      <div class="actions">
+        <a class="button" href="#/">Back to list</a>
+        <button id="detail-delete" type="button" class="button button--danger">Delete</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/storage.js"></script>
+  <script src="js/tasks.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
