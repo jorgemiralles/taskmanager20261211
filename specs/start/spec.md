@@ -14,14 +14,14 @@ A single-page static web application for managing tasks. Users can **create**, *
 
 ### Constraints
 
-- **Plain HTML, CSS and JavaScript only.** No frameworks, libraries, build step, bundler or
-  package manager.
+- **Plain HTML, CSS and JavaScript only.** No frameworks, libraries, build step or bundler
+  in the app. A dev-only `package.json` exists solely for E2E test tooling.
 - **Static files.** The app must work when `index.html` is opened directly from disk
   (`file://`) as well as from any static web server. For that reason, use classic `<script>`
   tags, not ES modules (`type="module"` is blocked on `file://` in most browsers).
 - **Persistence in `localStorage`** only.
-- **No automated tests.** Verification is manual, using the scenarios in `taskadmin.feature`
-  as the checklist (see §9).
+- **E2E tests** run the scenarios in `taskadmin.feature` directly with Playwright and
+  playwright-bdd (see §9).
 - **Target browsers:** current versions of Chrome, Edge, Firefox and Safari.
 
 ### Out of scope
@@ -38,10 +38,13 @@ A single-page static web application for managing tasks. Users can **create**, *
 ├── index.html          # Page shell, all views, script and style includes
 ├── css/
 │   └── styles.css      # All styles
-└── js/
-    ├── storage.js      # localStorage access (load/save tasks)
-    ├── tasks.js        # Task model: create, validate, list, find, delete
-    └── app.js          # UI: routing, rendering, event handling
+├── js/
+│   ├── storage.js      # localStorage access (load/save tasks)
+│   ├── tasks.js        # Task model: create, validate, list, find, delete
+│   └── app.js          # UI: routing, rendering, event handling
+├── e2e/steps/          # playwright-bdd step definitions (dev only)
+├── playwright.config.js
+└── package.json        # dev-only E2E tooling, not used by the app
 ```
 
 Scripts are loaded at the end of `<body>` in dependency order:
@@ -273,11 +276,38 @@ Available from the list row and from the detail view.
 - When a view changes, move focus to that view's main heading (`tabindex="-1"`).
 - Error summary uses `role="alert"`; notifications use `role="status"`.
 
-## 9. Manual verification
+## 9. Verification
 
-There are no automated tests. Before considering the feature done, walk through each
-scenario in `taskadmin.feature` in a browser, starting from a cleared `localStorage`
-(DevTools → Application → Local Storage → clear `taskadmin.tasks`).
+### Automated E2E tests
+
+`taskadmin.feature` is the test suite. playwright-bdd (`bddgen`) turns each scenario into a
+Playwright test using the step definitions in `e2e/steps/`; Playwright serves the folder with
+`python3 -m http.server 8000` and runs every scenario in Chromium, Firefox and WebKit.
+
+```
+npm install
+npx playwright install --with-deps chromium firefox webkit
+npm test            # or: npm run test:ui
+```
+
+Or from bash, without npm scripts (installs dev dependencies if missing; arguments go to
+`playwright test`):
+
+```
+e2e/run.sh
+e2e/run.sh --project=chromium -g "Delete a task"
+```
+
+- Each scenario runs in a fresh browser context, so `localStorage` starts empty.
+- Preconditions ("the following tasks exist") are seeded through `TaskService.create` in the
+  page, so seeded data passes the same validation as user input.
+- The native date input blanks values that are not real dates, so the invalid-date step sets
+  the value directly (switching the input to `type="text"` first), as in the manual check below.
+- `window.confirm` is accepted or dismissed through Playwright's `dialog` event.
+
+When a scenario is added or changed in a feature file, add or update its steps in `e2e/steps/`.
+
+### Scenario coverage
 
 | Scenario | How it is met |
 |---|---|
@@ -290,5 +320,5 @@ scenario in `taskadmin.feature` in a browser, starting from a cleared `localStor
 | Delete a task | §6 Deleting: confirm → `Task deleted`, task gone |
 | Cancel deleting a task | §6 Deleting: cancel → task still listed |
 
-Also check that tasks survive a page reload, and that a title such as
-`<img src=x onerror=alert(1)>` is shown as plain text.
+Not yet covered by scenarios, so check manually: tasks survive a page reload, and a title
+such as `<img src=x onerror=alert(1)>` is shown as plain text.

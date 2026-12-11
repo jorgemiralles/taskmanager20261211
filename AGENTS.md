@@ -38,22 +38,18 @@ specs first when requirements change.
 - `specs/start/spec.md`: technical specification. Read it before writing code; it defines
   the data model, module APIs, validation rules, routes and UI details.
 
-## Status
-
-- [x] Write initial Gherkin spec (`specs/start/taskadmin.feature`)
-- [x] Choose tech stack and write technical spec (`specs/start/spec.md`)
-- [x] Implement the app
-
 ## Tech stack
 
-- **Plain HTML, CSS and JavaScript (ES2020+).** No frameworks, libraries, build step,
-  bundler or package manager. Do not add dependencies.
+- **Plain HTML, CSS and JavaScript (ES2020+).** No frameworks, libraries, build step or
+  bundler in the app. Do not add runtime dependencies.
+- **Dev-only tooling:** `package.json` exists only for E2E tests (Playwright +
+  playwright-bdd). Nothing in `index.html`, `js/` or `css/` may depend on it.
 - **Persistence:** browser `localStorage` only. No backend.
 - **Classic `<script>` tags, not ES modules**, so the app works when `index.html` is opened
   from `file://`. Each script is an IIFE that exposes at most one global namespace.
 - **Target browsers:** current Chrome, Edge, Firefox and Safari.
-- **No automated tests.** Verify manually against the scenarios in
-  `specs/start/taskadmin.feature` (checklist in `spec.md` §9).
+- **E2E tests:** `specs/start/taskadmin.feature` runs directly as Playwright tests via
+  playwright-bdd; step definitions live in `e2e/steps/` (see `spec.md` §9).
 
 ## Project structure
 
@@ -65,6 +61,10 @@ specs first when requirements change.
 | `js/tasks.js`       | `window.TaskService`: `STATUSES`, `validate`, `create`, `list`, `get`, `remove` |
 | `js/app.js`         | UI: hash routing, rendering, event handling (exposes no globals) |
 | `specs/`            | Gherkin feature files and technical specs                      |
+| `e2e/steps/`        | playwright-bdd step definitions for the feature files           |
+| `e2e/run.sh`        | Bash runner: generate tests and run Playwright (args passed through) |
+| `playwright.config.js` | Playwright config: feature paths, local server, browsers     |
+| `package.json`      | Dev-only dependencies and scripts for E2E tests                 |
 
 Scripts load at the end of `<body>` in this order: `storage.js`, `tasks.js`, `app.js`.
 
@@ -96,18 +96,23 @@ Scripts load at the end of `<body>` in this order: `storage.js`, `tasks.js`, `ap
 
 ## Commands
 
-No install or build step.
+No build step. Install dev tooling once for tests: `npm install` and
+`npx playwright install --with-deps chromium firefox webkit`.
 
 | Task  | Command |
 |-------|---------|
 | Run   | Open `index.html` in a browser, or serve the folder: `python3 -m http.server 8000` |
 | Reset data | DevTools → Application → Local Storage → delete `taskadmin.tasks` |
-| Test  | None (manual verification only) |
+| Test  | `npm test` (generates tests from `.feature` files, then runs them in all browsers) |
+| Test (bash) | `e2e/run.sh [playwright args]`, e.g. `e2e/run.sh --project=chromium -g "Delete a task"`; installs dev deps if missing |
+| Test (interactive) | `npm run test:ui` |
+| Test (interactive, headless machine/sandbox) | `npm run test:ui:serve`, then open `http://localhost:9323` (publish port 9323 from a sandbox) |
 
 ## Conventions
 
 - Keep changes small and focused; one logical change per commit.
-- Do not add tests, test frameworks or tooling unless asked.
+- Add or change step definitions in `e2e/steps/` when a feature file changes; do not add
+  other test frameworks or tooling unless asked.
 - Do not commit secrets (`.env`, credentials, tokens, local settings files).
 - Prefer clear, descriptive names over comments that explain unclear code.
 
