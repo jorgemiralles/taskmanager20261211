@@ -49,7 +49,9 @@ specs first when requirements change.
   from `file://`. Each script is an IIFE that exposes at most one global namespace.
 - **Target browsers:** current Chrome, Edge, Firefox and Safari.
 - **E2E tests:** `specs/start/taskadmin.feature` runs directly as Playwright tests via
-  playwright-bdd; step definitions live in `e2e/steps/` (see `spec.md` §9).
+  playwright-bdd; step definitions live in `e2e/steps/` (see `spec.md` §9). GitHub Actions
+  runs them in Chromium, Firefox and WebKit on every push to `main` and every pull request;
+  keep them green.
 
 ## Project structure
 
@@ -63,6 +65,7 @@ specs first when requirements change.
 | `specs/`            | Gherkin feature files and technical specs                      |
 | `e2e/steps/`        | playwright-bdd step definitions for the feature files           |
 | `e2e/run.sh`        | Bash runner: generate tests and run Playwright (args passed through) |
+| `.github/workflows/e2e.yml` | CI: runs the E2E tests on pushes to `main` and on pull requests |
 | `playwright.config.js` | Playwright config: feature paths, local server, browsers     |
 | `package.json`      | Dev-only dependencies and scripts for E2E tests                 |
 
