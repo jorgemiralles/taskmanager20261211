@@ -52,6 +52,9 @@ specs first when requirements change.
   playwright-bdd; step definitions live in `e2e/steps/` (see `spec.md` §9). GitHub Actions
   runs them in Chromium, Firefox and WebKit on every push to `main` and every pull request;
   keep them green.
+- **Deployment:** GitHub Pages (source: GitHub Actions). The `CI` workflow deploys `main`
+  only after all E2E jobs pass, publishing just `index.html`, `css/` and `js/`. New app
+  files or folders must be added to the workflow's "Assemble site" step.
 
 ## Project structure
 
@@ -65,7 +68,7 @@ specs first when requirements change.
 | `specs/`            | Gherkin feature files and technical specs                      |
 | `e2e/steps/`        | playwright-bdd step definitions for the feature files           |
 | `e2e/run.sh`        | Bash runner: generate tests and run Playwright (args passed through) |
-| `.github/workflows/e2e.yml` | CI: runs the E2E tests on pushes to `main` and on pull requests |
+| `.github/workflows/ci.yml` | CI: E2E tests on pushes and pull requests; deploys `main` to GitHub Pages if they pass |
 | `playwright.config.js` | Playwright config: feature paths, local server, browsers     |
 | `package.json`      | Dev-only dependencies and scripts for E2E tests                 |
 

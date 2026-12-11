@@ -307,13 +307,21 @@ e2e/run.sh --project=chromium -g "Delete a task"
 
 When a scenario is added or changed in a feature file, add or update its steps in `e2e/steps/`.
 
-### Continuous integration
+### Continuous integration and deployment
 
-`.github/workflows/e2e.yml` runs the suite on GitHub Actions for every push to `main`, every
-pull request and on manual dispatch. Each browser runs as a separate job (`npm ci`, install
-that browser, `npm test -- --project=<browser>`). With `CI` set, Playwright retries failed
-tests twice, rejects `test.only`, and always starts its own server. The HTML report is uploaded
-as an artifact, plus traces from `test-results/` when a job fails.
+`.github/workflows/ci.yml` is the only pipeline. It runs on every push to `main`, every pull
+request and on manual dispatch:
+
+1. **E2E**: one job per browser (`npm ci`, install that browser,
+   `npm test -- --project=<browser>`). With `CI` set, Playwright retries failed tests twice,
+   rejects `test.only`, and always starts its own server. The HTML report is uploaded as an
+   artifact, plus traces from `test-results/` when a job fails.
+2. **Deploy** (pushes to `main` only, after every E2E job passes): copies `index.html`,
+   `css/` and `js/` into a site folder and deploys it to GitHub Pages. Specs, tests and
+   tooling are not published. If any E2E job fails, nothing is deployed.
+
+GitHub Pages must be set to **Source: GitHub Actions** (not "Deploy from a branch"), otherwise
+GitHub also runs its own `pages-build-deployment` workflow on every push, without tests.
 
 ### Scenario coverage
 

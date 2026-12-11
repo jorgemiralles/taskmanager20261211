@@ -1,5 +1,6 @@
-name: E2E tests
+name: CI
 
+# One pipeline: run the E2E tests in every browser, then (on main only) deploy to GitHub Pages.
 on:
   push:
     branches: [main]
@@ -10,8 +11,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: e2e-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}
+  # Cancel superseded PR runs, but never interrupt a deployment from main.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   e2e:
@@ -54,3 +56,35 @@ jobs:
           name: test-results-${{ matrix.browser }}
           path: test-results/
           retention-days: 14
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: e2e
+    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/configure-pages@v6
+
+      # Publish only the app, not specs, tests or tooling.
+      - name: Assemble site
+        run: |
+          mkdir -p _site
+          cp -r index.html css js _site/
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5
