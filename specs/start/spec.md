@@ -37,7 +37,8 @@ A single-page static web application for managing tasks. Users can **create**, *
 /
 ├── index.html          # Page shell, all views, script and style includes
 ├── css/
-│   └── styles.css      # All styles
+│   ├── styles.css      # All styles
+│   └── fonts/          # Self-hosted Lexend Deca woff2 + OFL licence
 ├── js/
 │   ├── storage.js      # localStorage access (load/save tasks)
 │   ├── tasks.js        # Task model: create, validate, list, find, delete
@@ -287,17 +288,53 @@ Available from the list row and from the detail view.
 
 ## 8. Styling (`css/styles.css`)
 
-- System font stack; base font size 16px; max content width ~800px, centered.
-- CSS custom properties for colours and spacing at `:root`.
-- Status badge colours: Pending (grey), In Progress (blue), Done (green), each with text
-  contrast of at least 4.5:1.
-- Error colour (red) for the error summary and invalid fields.
-- Responsive: below 600px, the table becomes stacked cards (one task per block, labels
-  shown before each value) and the form fields take full width.
-- New task pop-up: centred, `width: min(32rem, calc(100% - 2rem))`, max height
-  `calc(100vh - 2rem)` with internal scrolling, rounded corners and shadow;
-  `::backdrop` is a semi-transparent dark overlay. Below 600px it takes the full width.
-- Visible focus outline on all interactive elements.
+The visual design follows the Figma file *Task management & to-do list app (Community)*
+(`PzSyopggPrGaN785vSfzFy`, page "screen"). Only its visual language is used (type, colours,
+shapes, spacing); its screens and features (avatars, task groups, progress rings, icons)
+are not part of this app.
+
+- **Font:** Lexend Deca (400 regular, 600 semibold), self-hosted as a variable `woff2` in
+  `css/fonts/` with its SIL Open Font License, so the app needs no network and works on
+  `file://`. Fallback: the system font stack. Base size 15px.
+- **Type scale:** page headings 24px/600; dialog heading and app title 19px/600; body
+  14–15px/400; labels, table headers and pills 11–12px/400.
+- **Colours** (CSS custom properties at `:root`):
+
+| Token | Value | Use |
+|---|---|---|
+| Primary | `#5f33e1` | Primary buttons, active nav chip, today, focus ring |
+| Primary soft | `#ede8ff` | Secondary buttons, inactive nav chips |
+| Text | `#24252c` | Body text, headings |
+| Muted | `#6e6a7c` | Labels, dates, table headers |
+| Background | `#f7f6fb` + soft pastel radial glows (purple, blue, yellow, green) | Page |
+| Surface | `#ffffff` | Cards, fields, calendar days |
+| Danger | `#c4302b` | Delete buttons, invalid fields |
+
+- **Shapes:** cards and form fields 15px radius with shadow `0 4px 32px rgba(0,0,0,.04)`;
+  buttons and nav chips 9px; pills 7px; pop-up 20px. Primary buttons have a purple shadow
+  `0 6px 12px rgba(95,51,225,.3)`.
+- **Status pills** (pastel background + coloured text; the calendar adds a left accent bar):
+
+| Status | Background | Text | Accent | Text contrast |
+|---|---|---|---|---|
+| Pending | `#e3f2ff` | `#0062c4` | `#0087ff` | 5.2:1 |
+| In Progress | `#ffe9e1` | `#a63d14` | `#ff7d53` | 5.5:1 |
+| Done | `#ede8ff` | `#5f33e1` | `#5f33e1` | 5.8:1 |
+
+  The design's pill text colours for "To-do" (`#0087ff`, 3.1:1) and "In Progress"
+  (`#ff7d53`, 2.2:1) fail the 4.5:1 minimum, so darker shades of the same hues are used for
+  text; the design colours are kept as accents.
+- **Header:** sticky, translucent white with blur; List/Calendar as filter chips (soft purple,
+  active chip solid purple).
+- **Task list:** each row is a separate white rounded card (table with separated borders).
+  Row Delete buttons are soft red pills (`#ffe4f2` background, `#a3231f` text); the detail
+  view's Delete stays solid red.
+- **Form fields** (in the pop-up): each field is a white card with a small muted label above
+  a borderless input; the card gets a 2px purple border on focus and a red border when
+  invalid. Pop-up buttons are full width, primary first.
+- **Responsive:** below 600px, the list rows become stacked cards (labels shown before each
+  value) and the calendar becomes an agenda (see `../calendar/spec.md`).
+- Visible focus outline (`3px` primary) on all interactive elements.
 
 ### Accessibility
 

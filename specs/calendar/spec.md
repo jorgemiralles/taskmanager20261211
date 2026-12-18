@@ -157,9 +157,10 @@ or deleting a task the app still returns to the list.
 
 ### Status colours
 
-Use the existing badge colours (`start/spec.md` §8): Pending grey, In Progress blue, Done
-green. A task item has the status background colour, its text colour, and a 4px left border
-in a stronger shade of the same colour. Text contrast at least 4.5:1.
+Use the status pill colours from `start/spec.md` §8: Pending blue, In Progress orange, Done
+purple. A task item has the status background colour, its text colour, and a 3px left
+accent bar in the status accent colour. Text contrast at least 4.5:1. Today's cell has a
+purple ring and its day number is white on purple.
 
 ### Focus and accessibility
 

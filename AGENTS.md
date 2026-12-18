@@ -71,6 +71,10 @@ approved.
   only after all E2E jobs pass, publishing just `index.html`, `css/` and `js/` (the whole
   folders, so new files inside them need no change). New top-level app files or folders
   must be added to the workflow's "Assemble site" step.
+- **Visual design:** follows the Figma file *Task management & to-do list app (Community)*
+  (`PzSyopggPrGaN785vSfzFy`); tokens and rules are in `specs/start/spec.md` §8. Lexend Deca
+  is self-hosted in `css/fonts/` (keep its OFL licence file next to it). Never load fonts or
+  other assets from a CDN.
 - **Design (Figma):** designs may come from Figma via its REST API (`api.figma.com`). Use a
   personal access token from the `FIGMA_TOKEN` environment variable, sent as the
   `X-Figma-Token` header. Never write the token into the repo, specs, commits or logs.
@@ -81,6 +85,7 @@ approved.
 |---------------------|-----------------------------------------------------------------|
 | `index.html`        | Page shell: views (list, calendar, detail), new task pop-up, script tags |
 | `css/styles.css`    | All styles                                                      |
+| `css/fonts/`        | Self-hosted Lexend Deca `woff2` and its OFL licence            |
 | `js/storage.js`     | `window.TaskStorage`: `load()` / `save(tasks)`; the only file that touches `localStorage` |
 | `js/tasks.js`       | `window.TaskService`: `STATUSES`, `validate`, `create`, `list`, `listInMonth`, `get`, `remove` |
 | `js/calendar.js`    | `window.TaskCalendar`: pure month/date helpers for the calendar (no DOM) |
