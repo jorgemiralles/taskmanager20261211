@@ -28,6 +28,8 @@ Key behaviours:
 - **View**: the task list shows each task's title, date and status; opening a task shows all
   fields; an empty list shows "No tasks yet".
 - **Delete**: deleting a task asks for confirmation; cancelling keeps the task.
+- **Calendar**: a month view shows each task on its date, colour coded by status, with
+  previous/next month and today navigation.
 
 ### Specifications
 
@@ -35,6 +37,8 @@ Specs under `specs/` are the source of truth. Keep code and specs in sync, and u
 specs first when requirements change.
 
 - `specs/start/taskadmin.feature`: behaviour (Gherkin) for creating, viewing and deleting tasks.
+- `specs/calendar/calendar.feature` and `specs/calendar/spec.md`: the calendar view (builds
+  on the start spec).
 - `specs/start/spec.md`: technical specification. Read it before writing code; it defines
   the data model, module APIs, validation rules, routes and UI details.
 
@@ -48,7 +52,7 @@ specs first when requirements change.
 - **Classic `<script>` tags, not ES modules**, so the app works when `index.html` is opened
   from `file://`. Each script is an IIFE that exposes at most one global namespace.
 - **Target browsers:** current Chrome, Edge, Firefox and Safari.
-- **E2E tests:** `specs/start/taskadmin.feature` runs directly as Playwright tests via
+- **E2E tests:** every `specs/**/*.feature` file runs directly as Playwright tests via
   playwright-bdd; step definitions live in `e2e/steps/` (see `spec.md` §9). GitHub Actions
   runs them in Chromium, Firefox and WebKit on every push to `main` and every pull request;
   keep them green.
@@ -60,10 +64,11 @@ specs first when requirements change.
 
 | Path                | Contents                                                        |
 |---------------------|-----------------------------------------------------------------|
-| `index.html`        | Page shell: views (list, detail), new task pop-up, script tags  |
+| `index.html`        | Page shell: views (list, calendar, detail), new task pop-up, script tags |
 | `css/styles.css`    | All styles                                                      |
 | `js/storage.js`     | `window.TaskStorage`: `load()` / `save(tasks)`; the only file that touches `localStorage` |
-| `js/tasks.js`       | `window.TaskService`: `STATUSES`, `validate`, `create`, `list`, `get`, `remove` |
+| `js/tasks.js`       | `window.TaskService`: `STATUSES`, `validate`, `create`, `list`, `listInMonth`, `get`, `remove` |
+| `js/calendar.js`    | `window.TaskCalendar`: pure month/date helpers for the calendar (no DOM) |
 | `js/app.js`         | UI: hash routing, rendering, event handling (exposes no globals) |
 | `specs/`            | Gherkin feature files and technical specs                      |
 | `e2e/steps/`        | playwright-bdd step definitions for the feature files           |
@@ -72,7 +77,7 @@ specs first when requirements change.
 | `playwright.config.js` | Playwright config: feature paths, local server, browsers     |
 | `package.json`      | Dev-only dependencies and scripts for E2E tests                 |
 
-Scripts load at the end of `<body>` in this order: `storage.js`, `tasks.js`, `app.js`.
+Scripts load at the end of `<body>` in this order: `storage.js`, `tasks.js`, `calendar.js`, `app.js`.
 
 ## Key technical rules
 
@@ -88,7 +93,8 @@ Scripts load at the end of `<body>` in this order: `storage.js`, `tasks.js`, `ap
   - `createdAt`: ISO 8601 timestamp.
 - **Error messages** must match the feature file exactly: `Title is required`,
   `Date is invalid`. Other messages are listed in `spec.md` §5.
-- **Routes** (hash-based): `#/` list, `#/new` list with the new task pop-up open, `#/task/<id>` detail. Unknown
+- **Routes** (hash-based): `#/` list, `#/new` list with the new task pop-up open, `#/calendar` and
+  `#/calendar/YYYY-MM` calendar, `#/task/<id>` detail. Unknown
   routes show the list; an unknown task id redirects to `#/` with `Task not found`.
 - **UI messages:** `Task created`, `Task deleted`, `No tasks yet`.
 - **Delete** asks for confirmation with `window.confirm`; cancelling changes nothing.
