@@ -108,10 +108,18 @@ When('I create a task with the following details:', async ({ page }, table) => {
   await page.getByRole('button', { name: 'Create task' }).click();
 });
 
+// Header links switch views on the hashchange event, which fires after the click returns.
+// Wait for the new view so the next step cannot find an element in the view being left.
+const VIEW_SHOWN_BY_LINK = {
+  List: '#view-list',
+  Calendar: '#view-calendar',
+};
+
 When('I click {string}', async ({ page }, name) => {
   const control = page.getByRole('link', { name, exact: true }).or(page.getByRole('button', { name, exact: true }));
   await control.click();
   if (name === '+ New task') await expect(newTaskDialog(page)).toBeVisible();
+  if (VIEW_SHOWN_BY_LINK[name]) await expect(page.locator(VIEW_SHOWN_BY_LINK[name])).toBeVisible();
 });
 
 When('I enter the title {string}', async ({ page }, title) => {
