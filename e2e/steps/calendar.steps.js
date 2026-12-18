@@ -8,9 +8,9 @@ const { Given, When, Then } = createBdd(test);
 
 // Background colours of the status badges (css/styles.css).
 const STATUS_BACKGROUNDS = {
-  Pending: 'rgb(231, 233, 236)',
-  'In Progress': 'rgb(219, 232, 253)',
-  Done: 'rgb(215, 240, 220)',
+  Pending: 'rgb(227, 242, 255)',
+  'In Progress': 'rgb(255, 233, 225)',
+  Done: 'rgb(237, 232, 255)',
 };
 
 function statusClass(status) {
