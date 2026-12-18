@@ -66,8 +66,8 @@ and ask again until approved.
 ## 6. Build
 
 - Implement exactly what the approved spec says, in `index.html`, `css/styles.css` and `js/`.
-- Keep `js/storage.js` the only file touching `localStorage`; keep script load order
-  `storage.js`, `tasks.js`, `app.js`.
+- Keep `js/storage.js` the only file touching `localStorage`; keep the script load order
+  listed in `AGENTS.md`.
 - If you add app files or folders, add them to the "Assemble site" step in
   `.github/workflows/ci.yml`.
 - If you find the spec is wrong or incomplete, update the spec first and tell the user.
