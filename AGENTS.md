@@ -37,10 +37,21 @@ Specs under `specs/` are the source of truth. Keep code and specs in sync, and u
 specs first when requirements change.
 
 - `specs/start/taskadmin.feature`: behaviour (Gherkin) for creating, viewing and deleting tasks.
-- `specs/calendar/calendar.feature` and `specs/calendar/spec.md`: the calendar view (builds
-  on the start spec).
 - `specs/start/spec.md`: technical specification. Read it before writing code; it defines
   the data model, module APIs, validation rules, routes and UI details.
+- `specs/calendar/calendar.feature` and `specs/calendar/spec.md`: the calendar view (builds
+  on the start spec).
+
+A new feature gets its own folder, `specs/<feature-name>/`, holding `<feature-name>.feature`
+and `spec.md`; a change to an existing feature edits that feature's files in place.
+
+### New feature workflow
+
+Use the project skill `.claude/skills/new-feature-workflow` (`/new-feature-workflow`) for
+every new feature or behaviour change: branch → review existing stories → add or update the
+`.feature` file → write `spec.md` → **user reviews and approves the specs** → build → run →
+add step definitions and run the E2E suite. Never write app code before the specs are
+approved.
 
 ## Tech stack
 
@@ -57,8 +68,12 @@ specs first when requirements change.
   runs them in Chromium, Firefox and WebKit on every push to `main` and every pull request;
   keep them green.
 - **Deployment:** GitHub Pages (source: GitHub Actions). The `CI` workflow deploys `main`
-  only after all E2E jobs pass, publishing just `index.html`, `css/` and `js/`. New app
-  files or folders must be added to the workflow's "Assemble site" step.
+  only after all E2E jobs pass, publishing just `index.html`, `css/` and `js/` (the whole
+  folders, so new files inside them need no change). New top-level app files or folders
+  must be added to the workflow's "Assemble site" step.
+- **Design (Figma):** designs may come from Figma via its REST API (`api.figma.com`). Use a
+  personal access token from the `FIGMA_TOKEN` environment variable, sent as the
+  `X-Figma-Token` header. Never write the token into the repo, specs, commits or logs.
 
 ## Project structure
 
@@ -104,7 +119,12 @@ Scripts load at the end of `<body>` in this order: `storage.js`, `tasks.js`, `ca
 - **Rendering:** re-render each view from `TaskService` on display; use event delegation
   for buttons in the list. Do not keep a separate copy of tasks in `app.js`.
 - **Accessibility:** labelled fields, `role="alert"` for form errors, `role="status"` for
-  notifications, focus moves to the view heading on navigation.
+  notifications, focus moves to the view heading on navigation. Colour is never the only
+  signal (e.g. calendar status chips also carry the status as visually hidden text).
+- **New task form** is a native modal `<dialog>` (`showModal()`), opened by the `#/new`
+  route over the list; closing it (Cancel, Escape, save) returns to `#/`.
+- **Calendar:** weeks start on **Sunday**; month keys are `YYYY-MM`; date maths in
+  `js/calendar.js` uses `Date.UTC` on strings so time zones never shift a day.
 
 ## Commands
 
@@ -119,6 +139,36 @@ No build step. Install dev tooling once for tests: `npm install` and
 | Test (bash) | `e2e/run.sh [playwright args]`, e.g. `e2e/run.sh --project=chromium -g "Delete a task"`; installs dev deps if missing |
 | Test (interactive) | `npm run test:ui` |
 | Test (interactive, headless machine/sandbox) | `npm run test:ui:serve`, then open `http://localhost:9323` (publish port 9323 from a sandbox) |
+
+## E2E testing notes
+
+- Step definitions are shared: `e2e/steps/taskadmin.steps.js` exports the extended `test`
+  fixture and helpers (e.g. `seedTasks`); other step files import them and call
+  `createBdd(test)`. Reuse existing step wording before adding new patterns.
+- Step functions must declare one named parameter per `{string}`/`{int}` placeholder;
+  playwright-bdd rejects rest parameters (`...args`).
+- Routing runs on `hashchange`, which fires *after* a click returns. After clicking a link
+  that changes view, wait for the new view before acting on its elements, or a locator may
+  resolve to an element in the view being left (flaky timeouts, seen in Chromium on CI).
+- Scope locators to their container (e.g. the new task dialog) so labels elsewhere on the
+  page, like the calendar legend's "Status colours", cannot match.
+- Fix "today" with `Given today is "YYYY-MM-DD"` (`page.clock.setFixedTime`, midday local)
+  for anything date-dependent.
+- A modal `<dialog>` does not hide the page from `getByRole`; check `:modal` instead.
+
+## CI notes
+
+- If the Deploy job fails, do **not** use "Re-run failed jobs": the re-run uploads a second
+  `github-pages` artifact and `deploy-pages` then fails with "Multiple artifacts". Start a
+  fresh run instead (`gh workflow run CI --ref main`) or push a new commit.
+- Download failure traces with `gh run download <run-id> -n test-results-<browser>`.
+
+## Running in a sandbox
+
+- Serve on all interfaces (`python3 -m http.server 8000 --bind 0.0.0.0`) and ask the user to
+  publish the port from the host (`sbx port publish <sandbox-name> 8000:8000`).
+- Tasks live in the browser's `localStorage` per origin, so data on GitHub Pages and on
+  `localhost` are separate.
 
 ## Conventions
 
