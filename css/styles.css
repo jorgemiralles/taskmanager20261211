@@ -16,6 +16,10 @@
   --status-progress-text: #0a3f9a;
   --status-done-bg: #d7f0dc;
   --status-done-text: #1a5e2a;
+  --status-pending-accent: #6e7781;
+  --status-progress-accent: #0b57d0;
+  --status-done-accent: #2a8a3f;
+  --today-bg: #0b57d0;
 
   --success-bg: #d7f0dc;
   --success-text: #1a5e2a;
@@ -108,6 +112,32 @@ a {
   font-weight: 700;
   color: var(--color-text);
   text-decoration: none;
+}
+
+/* View navigation */
+
+.site-nav {
+  display: flex;
+  gap: var(--space-1);
+  margin-right: auto;
+}
+
+.site-nav__link {
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-muted);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--radius);
+}
+
+.site-nav__link:hover {
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+.site-nav__link[aria-current="page"] {
+  color: var(--color-primary);
+  background: var(--status-progress-bg);
 }
 
 /* Buttons */
@@ -348,6 +378,152 @@ a {
   max-width: 100%;
 }
 
+/* Calendar */
+
+.calendar-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-6) 0 var(--space-3);
+}
+
+.calendar-toolbar h1 {
+  margin: 0;
+}
+
+.calendar-toolbar__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.calendar-legend__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.calendar-legend__swatch {
+  display: inline-block;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 3px;
+  border-left: 4px solid;
+}
+
+.calendar {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.calendar th {
+  padding: var(--space-2);
+  font-size: 0.875rem;
+  color: var(--color-muted);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.calendar abbr {
+  text-decoration: none;
+}
+
+.calendar__cell {
+  height: 6.5rem;
+  padding: var(--space-1);
+  vertical-align: top;
+  border: 1px solid var(--color-border);
+}
+
+.calendar__cell--outside {
+  background: var(--color-bg);
+}
+
+.calendar__day {
+  display: inline-block;
+  min-width: 1.75rem;
+  padding: 0 var(--space-1);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: center;
+  border-radius: 999px;
+}
+
+.calendar__cell--outside .calendar__day {
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.calendar__cell--today .calendar__day {
+  color: #ffffff;
+  background: var(--today-bg);
+}
+
+.calendar__weekday {
+  display: none;
+}
+
+.calendar__tasks {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.calendar__task {
+  margin-bottom: 2px;
+  padding: 1px var(--space-1);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  border-left: 4px solid;
+  border-radius: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calendar__task a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.calendar__task a:hover {
+  text-decoration: underline;
+}
+
+.calendar__task.status--pending,
+.calendar-legend__swatch.status--pending {
+  border-left-color: var(--status-pending-accent);
+}
+
+.calendar__task.status--in-progress,
+.calendar-legend__swatch.status--in-progress {
+  border-left-color: var(--status-progress-accent);
+}
+
+.calendar__task.status--done,
+.calendar-legend__swatch.status--done {
+  border-left-color: var(--status-done-accent);
+}
+
+#calendar-empty {
+  margin-top: var(--space-3);
+}
+
 /* Detail */
 
 .detail {
@@ -438,6 +614,50 @@ a {
 
   .detail {
     padding: var(--space-4);
+  }
+
+  .site-header__inner {
+    flex-wrap: wrap;
+  }
+
+  /* Calendar becomes an agenda: only days with tasks, each labelled with its week day. */
+  .calendar,
+  .calendar tbody,
+  .calendar tr,
+  .calendar td {
+    display: block;
+    width: 100%;
+  }
+
+  .calendar {
+    background: none;
+    border: none;
+  }
+
+  .calendar thead {
+    display: none;
+  }
+
+  .calendar__cell {
+    height: auto;
+    margin-bottom: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    background: var(--color-surface);
+    border-radius: var(--radius);
+  }
+
+  .calendar__cell--empty,
+  .calendar__cell--outside {
+    display: none !important;
+  }
+
+  .calendar__weekday {
+    display: inline;
+  }
+
+  .calendar__task {
+    font-size: 0.9375rem;
+    white-space: normal;
   }
 
   .dialog {

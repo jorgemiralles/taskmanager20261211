@@ -6,11 +6,22 @@
 
   var views = {
     list: document.getElementById('view-list'),
+    calendar: document.getElementById('view-calendar'),
     detail: document.getElementById('view-detail')
   };
 
   var els = {
     notification: document.getElementById('notification'),
+    navList: document.getElementById('nav-list'),
+    navCalendar: document.getElementById('nav-calendar'),
+    calendarHeading: document.getElementById('calendar-heading'),
+    calendarCaption: document.getElementById('calendar-caption'),
+    calendarPrev: document.getElementById('calendar-prev'),
+    calendarNext: document.getElementById('calendar-next'),
+    calendarLegend: document.getElementById('calendar-legend'),
+    calendarWeekdays: document.getElementById('calendar-weekdays'),
+    calendarWeeks: document.getElementById('calendar-weeks'),
+    calendarEmpty: document.getElementById('calendar-empty'),
     emptyMessage: document.getElementById('empty-message'),
     table: document.getElementById('task-table'),
     rows: document.getElementById('task-rows'),
@@ -30,6 +41,7 @@
 
   var notifyTimer = null;
   var isFirstRender = true;
+  var currentView = null;
 
   // ---------- Helpers ----------
 
@@ -66,11 +78,26 @@
     Object.keys(views).forEach(function (key) {
       views[key].hidden = key !== name;
     });
-    if (!isFirstRender) {
+    setCurrentNav(name);
+
+    // Moving between months keeps focus on the clicked control; the heading is aria-live.
+    var stayingInCalendar = name === 'calendar' && currentView === 'calendar';
+    if (!isFirstRender && !stayingInCalendar) {
       var heading = views[name].querySelector('h1');
       if (heading) heading.focus();
     }
     isFirstRender = false;
+    currentView = name;
+  }
+
+  function setCurrentNav(viewName) {
+    [[els.navList, 'list'], [els.navCalendar, 'calendar']].forEach(function (pair) {
+      if (pair[1] === viewName) {
+        pair[0].setAttribute('aria-current', 'page');
+      } else {
+        pair[0].removeAttribute('aria-current');
+      }
+    });
   }
 
   // ---------- Routing ----------
@@ -78,6 +105,7 @@
   function route() {
     var hash = location.hash || '#/';
     var detailMatch = hash.match(/^#\/task\/(.+)$/);
+    var calendarMatch = hash.match(/^#\/calendar(?:\/(.*))?$/);
 
     if (hash !== '#/new' && els.newTaskDialog.open) {
       els.newTaskDialog.close();
@@ -86,6 +114,8 @@
     if (hash === '#/new') {
       renderList();
       openNewTaskDialog();
+    } else if (calendarMatch) {
+      renderCalendar(calendarMatch[1]);
     } else if (detailMatch) {
       renderDetail(decodeURIComponent(detailMatch[1]));
     } else {
@@ -206,6 +236,93 @@
     notify('Task created', 'success');
   }
 
+  // ---------- Calendar view ----------
+
+  function renderCalendar(requestedMonth) {
+    var calendar = window.TaskCalendar;
+    var monthKey = requestedMonth;
+    if (!calendar.isValidMonth(monthKey)) {
+      monthKey = calendar.currentMonth();
+      if (requestedMonth !== undefined) history.replaceState(null, '', '#/calendar');
+    }
+
+    var label = calendar.monthLabel(monthKey);
+    els.calendarHeading.textContent = label;
+    els.calendarCaption.textContent = label;
+    els.calendarPrev.href = '#/calendar/' + calendar.addMonths(monthKey, -1);
+    els.calendarNext.href = '#/calendar/' + calendar.addMonths(monthKey, 1);
+
+    var tasksByDate = {};
+    var tasks = window.TaskService.listInMonth(monthKey);
+    tasks.forEach(function (task) {
+      (tasksByDate[task.date] = tasksByDate[task.date] || []).push(task);
+    });
+
+    var todayDate = calendar.today();
+    els.calendarWeeks.textContent = '';
+    calendar.buildMonth(monthKey).forEach(function (week) {
+      var tr = el('tr');
+      week.forEach(function (day) {
+        tr.appendChild(buildCalendarCell(day, day.inMonth ? tasksByDate[day.date] || [] : [], todayDate));
+      });
+      els.calendarWeeks.appendChild(tr);
+    });
+
+    els.calendarEmpty.hidden = tasks.length > 0;
+    showView('calendar');
+  }
+
+  function buildCalendarCell(day, tasks, todayDate) {
+    var td = el('td', 'calendar__cell');
+    td.setAttribute('data-date', day.date);
+    if (!day.inMonth) td.classList.add('calendar__cell--outside');
+    if (tasks.length === 0) td.classList.add('calendar__cell--empty');
+    if (day.date === todayDate) {
+      td.classList.add('calendar__cell--today');
+      td.setAttribute('aria-current', 'date');
+    }
+
+    var dayLabel = el('span', 'calendar__day');
+    dayLabel.appendChild(el('span', 'calendar__weekday', day.weekday.short + ' '));
+    dayLabel.appendChild(document.createTextNode(String(day.day)));
+    td.appendChild(dayLabel);
+
+    if (tasks.length > 0) {
+      var list = el('ul', 'calendar__tasks');
+      tasks.forEach(function (task) {
+        var item = el('li', 'calendar__task ' + statusClass(task.status).replace('status ', ''));
+        var link = el('a', null, task.title);
+        link.href = '#/task/' + encodeURIComponent(task.id);
+        link.title = task.title + ' (' + task.status + ')';
+        item.appendChild(link);
+        item.appendChild(el('span', 'visually-hidden', ', ' + task.status));
+        list.appendChild(item);
+      });
+      td.appendChild(list);
+    }
+    return td;
+  }
+
+  function buildCalendarStatics() {
+    window.TaskCalendar.WEEKDAYS.forEach(function (weekday) {
+      var th = el('th');
+      th.scope = 'col';
+      var abbr = el('abbr', null, weekday.short);
+      abbr.title = weekday.long;
+      th.appendChild(abbr);
+      els.calendarWeekdays.appendChild(th);
+    });
+
+    window.TaskService.STATUSES.forEach(function (status) {
+      var item = el('li', 'calendar-legend__item');
+      var swatch = el('span', 'calendar-legend__swatch ' + statusClass(status).replace('status ', ''));
+      swatch.setAttribute('aria-hidden', 'true');
+      item.appendChild(swatch);
+      item.appendChild(el('span', null, status));
+      els.calendarLegend.appendChild(item);
+    });
+  }
+
   // ---------- Detail view ----------
 
   function renderDetail(id) {
@@ -265,6 +382,7 @@
       els.statusSelect.appendChild(option);
     });
     resetForm();
+    buildCalendarStatics();
 
     els.form.addEventListener('submit', onSubmit);
     els.newTaskDialog.addEventListener('close', onNewTaskDialogClose);

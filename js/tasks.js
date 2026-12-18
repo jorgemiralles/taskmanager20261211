@@ -99,6 +99,15 @@
     return window.TaskStorage.load().slice().sort(compare);
   }
 
+  // monthKey is 'YYYY-MM'; returns [] when it is not a valid month.
+  function listInMonth(monthKey) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(monthKey))) return [];
+    var prefix = monthKey + '-';
+    return list().filter(function (task) {
+      return typeof task.date === 'string' && task.date.indexOf(prefix) === 0;
+    });
+  }
+
   function get(id) {
     var tasks = window.TaskStorage.load();
     for (var i = 0; i < tasks.length; i++) {
@@ -119,6 +128,7 @@
     validate: validate,
     create: create,
     list: list,
+    listInMonth: listInMonth,
     get: get,
     remove: remove
   };

@@ -10,6 +10,10 @@
   <header class="site-header">
     <div class="container site-header__inner">
       <a class="site-header__title" href="#/">Task Manager</a>
+      <nav class="site-nav" aria-label="Views">
+        <a id="nav-list" class="site-nav__link" href="#/">List</a>
+        <a id="nav-calendar" class="site-nav__link" href="#/calendar">Calendar</a>
+      </nav>
       <a class="button button--primary" href="#/new">+ New task</a>
     </div>
   </header>
@@ -32,6 +36,27 @@
         </thead>
         <tbody id="task-rows"></tbody>
       </table>
+    </section>
+
+    <!-- Calendar -->
+    <section id="view-calendar" class="view" aria-labelledby="calendar-heading" hidden>
+      <div class="calendar-toolbar">
+        <h1 id="calendar-heading" tabindex="-1" aria-live="polite"></h1>
+        <div class="calendar-toolbar__nav">
+          <a id="calendar-prev" class="button" href="#/calendar">Previous month</a>
+          <a id="calendar-today" class="button" href="#/calendar">Today</a>
+          <a id="calendar-next" class="button" href="#/calendar">Next month</a>
+        </div>
+      </div>
+      <ul id="calendar-legend" class="calendar-legend" aria-label="Status colours"></ul>
+      <table id="calendar-grid" class="calendar">
+        <caption id="calendar-caption" class="visually-hidden"></caption>
+        <thead>
+          <tr id="calendar-weekdays"></tr>
+        </thead>
+        <tbody id="calendar-weeks"></tbody>
+      </table>
+      <p id="calendar-empty" class="empty" hidden>No tasks this month</p>
     </section>
 
     <!-- Task detail -->
@@ -87,6 +112,7 @@
 
   <script src="js/storage.js"></script>
   <script src="js/tasks.js"></script>
+  <script src="js/calendar.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

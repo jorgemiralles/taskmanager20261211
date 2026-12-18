@@ -1,4 +1,4 @@
-// Step definitions for specs/start/taskadmin.feature.
+// Step definitions for specs/start/taskadmin.feature (also shared by other features).
 const { expect } = require('@playwright/test');
 const { createBdd, test: base } = require('playwright-bdd');
 
@@ -56,7 +56,7 @@ function isRealDate(value) {
 }
 
 async function setDate(page, value) {
-  const dateInput = page.getByLabel('Date');
+  const dateInput = newTaskDialog(page).getByLabel('Date');
   if (value === '' || isRealDate(value)) {
     await dateInput.fill(value);
     return;
@@ -99,10 +99,11 @@ When('I create a task with the following details:', async ({ page }, table) => {
   const task = table.rowsHash();
   await openNewTaskDialog(page);
 
-  await page.getByLabel('Title').fill(task.title || '');
+  const dialog = newTaskDialog(page);
+  await dialog.getByLabel('Title').fill(task.title || '');
   await setDate(page, task.date || '');
-  await page.getByLabel('Description').fill(task.description || '');
-  if (task.status) await page.getByLabel('Status').selectOption(task.status);
+  await dialog.getByLabel('Description').fill(task.description || '');
+  if (task.status) await dialog.getByLabel('Status').selectOption(task.status);
 
   await page.getByRole('button', { name: 'Create task' }).click();
 });
@@ -250,4 +251,4 @@ Then('I should see the message {string}', async ({ page }, message) => {
   await expect(page.getByText(message, { exact: true })).toBeVisible();
 });
 
-module.exports = { test };
+module.exports = { test, seedTasks };
