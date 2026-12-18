@@ -4,6 +4,7 @@ Feature: Task administration
   So that I can keep track of the work I need to do
 
   Each task has a title, a date, a description and a status.
+  New tasks are entered in a pop-up dialog shown over the task list.
 
   Background:
     Given I am on the task list page
@@ -16,7 +17,8 @@ Feature: Task administration
       | date        | 2026-12-15                    |
       | description | Draft the plan for Q1 roadmap |
       | status      | Pending                       |
-    Then I should see a confirmation that the task was created
+    Then the new task pop-up should be closed
+    And I should see a confirmation that the task was created
     And the task list should contain a task titled "Write project plan"
 
   Scenario: Create a task without a title
@@ -26,6 +28,7 @@ Feature: Task administration
       | description | Task with no title  |
       | status      | Pending             |
     Then I should see the error "Title is required"
+    And the new task pop-up should still be open
     And the task should not be created
 
   Scenario: Create a task with an invalid date
@@ -35,7 +38,36 @@ Feature: Task administration
       | description | Q1 budget     |
       | status      | Pending       |
     Then I should see the error "Date is invalid"
+    And the new task pop-up should still be open
     And the task should not be created
+
+  Scenario: Open the new task pop-up
+    When I click "+ New task"
+    Then I should see the new task pop-up
+    And the pop-up should have the fields "Title", "Date", "Description" and "Status"
+    And the status should default to "Pending"
+    And the task list should be visible behind the pop-up
+
+  Scenario: Cancel creating a task
+    When I click "+ New task"
+    And I enter the title "Abandoned task"
+    And I click "Cancel"
+    Then the new task pop-up should be closed
+    And the task should not be created
+
+  Scenario: Close the new task pop-up with the Escape key
+    When I click "+ New task"
+    And I enter the title "Abandoned task"
+    And I press Escape
+    Then the new task pop-up should be closed
+    And the task should not be created
+
+  Scenario: The pop-up is empty when opened again
+    When I click "+ New task"
+    And I enter the title "Abandoned task"
+    And I click "Cancel"
+    And I click "+ New task"
+    Then the title field should be empty
 
   # --- View ---
 

@@ -60,7 +60,7 @@ specs first when requirements change.
 
 | Path                | Contents                                                        |
 |---------------------|-----------------------------------------------------------------|
-| `index.html`        | Page shell with all views (list, new, detail) and script tags   |
+| `index.html`        | Page shell: views (list, detail), new task pop-up, script tags  |
 | `css/styles.css`    | All styles                                                      |
 | `js/storage.js`     | `window.TaskStorage`: `load()` / `save(tasks)`; the only file that touches `localStorage` |
 | `js/tasks.js`       | `window.TaskService`: `STATUSES`, `validate`, `create`, `list`, `get`, `remove` |
@@ -88,7 +88,7 @@ Scripts load at the end of `<body>` in this order: `storage.js`, `tasks.js`, `ap
   - `createdAt`: ISO 8601 timestamp.
 - **Error messages** must match the feature file exactly: `Title is required`,
   `Date is invalid`. Other messages are listed in `spec.md` §5.
-- **Routes** (hash-based): `#/` list, `#/new` create form, `#/task/<id>` detail. Unknown
+- **Routes** (hash-based): `#/` list, `#/new` list with the new task pop-up open, `#/task/<id>` detail. Unknown
   routes show the list; an unknown task id redirects to `#/` with `Task not found`.
 - **UI messages:** `Task created`, `Task deleted`, `No tasks yet`.
 - **Delete** asks for confirmation with `window.confirm`; cancelling changes nothing.

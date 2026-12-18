@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Source requirements** | [`taskadmin.feature`](./taskadmin.feature) |
-| **Date** | 2026-12-11 |
+| **Date** | 2026-12-11 (updated 2026-12-18: new task form moved to a pop-up dialog) |
 | **Status** | Draft |
 
 ## 1. Overview
@@ -166,12 +166,14 @@ function isValidDate(value) {
 ├────────────────────────────────────────────┤
 │ Notification area (aria-live)              │
 ├────────────────────────────────────────────┤
-│ Active view (one of: list / new / detail)  │
+│ Active view (one of: list / detail)        │
 └────────────────────────────────────────────┘
+  + New task pop-up (<dialog>), shown modally over the task list
 ```
 
-All three views are `<section>` elements in `index.html`. Only the active one is visible;
-the others have the `hidden` attribute.
+The two views are `<section>` elements in `index.html`. Only the active one is visible;
+the other has the `hidden` attribute. The create form is not a view: it lives in a
+`<dialog id="new-task-dialog">` that is opened over the task list (see "New task pop-up").
 
 ### Routing
 
@@ -180,7 +182,7 @@ Hash-based, so it works on `file://` and needs no server configuration.
 | Hash | View | Notes |
 |---|---|---|
 | `#/` or empty | Task list | Default view ("task list page"). |
-| `#/new` | Create task form | |
+| `#/new` | Task list + new task pop-up open | The list is rendered, then the pop-up opens over it. Closing the pop-up navigates to `#/`. |
 | `#/task/<id>` | Task detail | If the id is not found, redirect to `#/` and show `Task not found`. |
 | anything else | Task list | |
 
@@ -197,9 +199,26 @@ the render function for the view.
 - Status is shown as a badge with a class per status (`status--pending`,
   `status--in-progress`, `status--done`).
 
-### View: Create task (`#/new`)
+### New task pop-up (`#/new`)
 
-Form fields:
+The create form is shown in a native `<dialog id="new-task-dialog" aria-labelledby="new-heading">`
+opened with `dialog.showModal()`. This gives a modal pop-up with a backdrop, focus trapping,
+inert page content behind it, and Escape-to-close, with no library. The task list stays
+rendered and visible behind the backdrop.
+
+Opening:
+
+- The header **+ New task** control stays a link to `#/new`, so the pop-up can be opened by
+  URL and with the browser Back button.
+- On route `#/new`: render the task list, reset the form (empty fields, status `Pending`, no
+  errors, no `aria-invalid`), then call `showModal()` if the dialog is not already open, and
+  move focus to the **Title** field.
+
+Contents:
+
+- Heading `<h2 id="new-heading">New task</h2>` (the list's `<h1>Tasks</h1>` stays the page
+  heading).
+- Error summary (`role="alert"`), then the form fields:
 
 | Label       | Element | Attributes |
 |-------------|---------|------------|
@@ -208,16 +227,25 @@ Form fields:
 | Description | `<textarea>` | `name="description"`, `maxlength="1000"`, `rows="4"` |
 | Status      | `<select>` | `name="status"`, options from `STATUSES`, default `Pending` |
 
-Buttons: **Create task** (submit) and **Cancel** (link back to `#/`).
+- Buttons: **Create task** (submit) and **Cancel** (`type="button"`).
 
 Behaviour:
 
 1. The form has `novalidate` so the app's own validation messages are always used.
 2. On submit, call `TaskService.create(formValues)`.
-3. **On success:** reset the form, navigate to `#/`, show the notification **`Task created`**.
-4. **On failure:** stay on the form, keep the entered values, show the errors in an error
-   summary above the form (`role="alert"`), and mark invalid fields with
+3. **On success:** close the pop-up, navigate to `#/`, show the notification
+   **`Task created`**. The new task appears in the list.
+4. **On failure:** keep the pop-up open, keep the entered values, show the errors in the
+   error summary inside the pop-up (`role="alert"`), and mark invalid fields with
    `aria-invalid="true"`. No task is saved.
+5. **Cancel**, the **Escape** key, or navigating away (e.g. Back button) closes the pop-up
+   without saving. Closing goes through one handler on the dialog's `close` event, which
+   navigates to `#/` if the hash is still `#/new`. Clicking the backdrop does **not** close
+   the pop-up, to avoid losing typed input by accident.
+6. Leaving `#/new` while the dialog is open (hash changes to anything else) calls
+   `dialog.close()`.
+7. After closing, focus returns to the list heading (`#list-heading`), per the navigation
+   focus rule.
 
 ### View: Task detail (`#/task/<id>`)
 
@@ -266,6 +294,9 @@ Available from the list row and from the detail view.
 - Error colour (red) for the error summary and invalid fields.
 - Responsive: below 600px, the table becomes stacked cards (one task per block, labels
   shown before each value) and the form fields take full width.
+- New task pop-up: centred, `width: min(32rem, calc(100% - 2rem))`, max height
+  `calc(100vh - 2rem)` with internal scrolling, rounded corners and shadow;
+  `::backdrop` is a semi-transparent dark overlay. Below 600px it takes the full width.
 - Visible focus outline on all interactive elements.
 
 ### Accessibility
@@ -273,7 +304,11 @@ Available from the list row and from the detail view.
 - Every form field has a `<label for>`.
 - Delete buttons have an accessible name including the task title
   (`aria-label="Delete task <title>"`).
-- When a view changes, move focus to that view's main heading (`tabindex="-1"`).
+- When a view changes, move focus to that view's main heading (`tabindex="-1"`). When the
+  new task pop-up opens, focus moves to its Title field instead; when it closes, focus
+  returns to the list heading.
+- The pop-up is a modal `<dialog>` labelled by its heading (`aria-labelledby="new-heading"`),
+  so screen readers announce it as a dialog named "New task".
 - Error summary uses `role="alert"`; notifications use `role="status"`.
 
 ## 9. Verification
@@ -327,9 +362,13 @@ GitHub also runs its own `pages-build-deployment` workflow on every push, withou
 
 | Scenario | How it is met |
 |---|---|
-| Create a task with all fields | §6 Create task, success path → `Task created`, task appears in list |
-| Create a task without a title | §5 validation → `Title is required`, nothing saved |
-| Create a task with an invalid date | §5 `isValidDate` → `Date is invalid`, nothing saved. The date picker prevents most invalid input; verify by setting the value in DevTools (`document.querySelector('[name=date]').value`) or by testing in a browser without a date picker. |
+| Create a task with all fields | §6 New task pop-up, success path → pop-up closes, `Task created`, task appears in list |
+| Create a task without a title | §5 validation → `Title is required` in the pop-up, pop-up stays open, nothing saved |
+| Create a task with an invalid date | §5 `isValidDate` → `Date is invalid` in the pop-up, pop-up stays open, nothing saved. The date picker prevents most invalid input; verify by setting the value in DevTools (`document.querySelector('[name=date]').value`) or by testing in a browser without a date picker. |
+| Open the new task pop-up | §6 New task pop-up, opening: modal dialog with the four fields, status `Pending`, list visible behind |
+| Cancel creating a task | §6 New task pop-up, behaviour 5: Cancel closes without saving |
+| Close the new task pop-up with the Escape key | §6 New task pop-up, behaviour 5: Escape closes without saving |
+| The pop-up is empty when opened again | §6 New task pop-up, opening: form reset on every open |
 | View the list of tasks | §6 Task list: title, date, status per row |
 | View the details of a task | §6 Task detail: all four fields |
 | View an empty task list | §6 Task list: `No tasks yet` |
