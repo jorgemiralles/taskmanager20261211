@@ -6,7 +6,6 @@
 
   var views = {
     list: document.getElementById('view-list'),
-    new: document.getElementById('view-new'),
     detail: document.getElementById('view-detail')
   };
 
@@ -15,6 +14,9 @@
     emptyMessage: document.getElementById('empty-message'),
     table: document.getElementById('task-table'),
     rows: document.getElementById('task-rows'),
+    newTaskDialog: document.getElementById('new-task-dialog'),
+    newTaskCancel: document.getElementById('new-task-cancel'),
+    titleField: document.getElementById('field-title'),
     form: document.getElementById('task-form'),
     formErrors: document.getElementById('form-errors'),
     formErrorList: document.getElementById('form-error-list'),
@@ -77,8 +79,13 @@
     var hash = location.hash || '#/';
     var detailMatch = hash.match(/^#\/task\/(.+)$/);
 
+    if (hash !== '#/new' && els.newTaskDialog.open) {
+      els.newTaskDialog.close();
+    }
+
     if (hash === '#/new') {
-      renderNew();
+      renderList();
+      openNewTaskDialog();
     } else if (detailMatch) {
       renderDetail(decodeURIComponent(detailMatch[1]));
     } else {
@@ -136,10 +143,18 @@
     return tr;
   }
 
-  // ---------- Create view ----------
+  // ---------- New task pop-up ----------
 
-  function renderNew() {
-    showView('new');
+  function openNewTaskDialog() {
+    if (els.newTaskDialog.open) return;
+    resetForm();
+    els.newTaskDialog.showModal();
+    els.titleField.focus();
+  }
+
+  // Cancel, Escape and successful creation all end here; leave #/new so the URL matches.
+  function onNewTaskDialogClose() {
+    if (location.hash === '#/new') navigate('#/');
   }
 
   function clearFormErrors() {
@@ -187,6 +202,7 @@
 
     resetForm();
     navigate('#/');
+    els.newTaskDialog.close();
     notify('Task created', 'success');
   }
 
@@ -251,6 +267,10 @@
     resetForm();
 
     els.form.addEventListener('submit', onSubmit);
+    els.newTaskDialog.addEventListener('close', onNewTaskDialogClose);
+    els.newTaskCancel.addEventListener('click', function () {
+      els.newTaskDialog.close();
+    });
 
     els.rows.addEventListener('click', function (event) {
       var button = event.target.closest('[data-action="delete"]');

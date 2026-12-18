@@ -34,39 +34,6 @@
       </table>
     </section>
 
-    <!-- Create task -->
-    <section id="view-new" class="view" aria-labelledby="new-heading" hidden>
-      <h1 id="new-heading" tabindex="-1">New task</h1>
-
-      <div id="form-errors" class="error-summary" role="alert" hidden>
-        <p class="error-summary__title">Please fix the following:</p>
-        <ul id="form-error-list"></ul>
-      </div>
-
-      <form id="task-form" class="task-form" novalidate>
-        <div class="field">
-          <label for="field-title">Title</label>
-          <input id="field-title" name="title" type="text" maxlength="100" autocomplete="off">
-        </div>
-        <div class="field">
-          <label for="field-date">Date</label>
-          <input id="field-date" name="date" type="date">
-        </div>
-        <div class="field">
-          <label for="field-description">Description</label>
-          <textarea id="field-description" name="description" maxlength="1000" rows="4"></textarea>
-        </div>
-        <div class="field">
-          <label for="field-status">Status</label>
-          <select id="field-status" name="status"></select>
-        </div>
-        <div class="actions">
-          <button type="submit" class="button button--primary">Create task</button>
-          <a class="button" href="#/">Cancel</a>
-        </div>
-      </form>
-    </section>
-
     <!-- Task detail -->
     <section id="view-detail" class="view" aria-labelledby="detail-heading" hidden>
       <h1 id="detail-heading" tabindex="-1"></h1>
@@ -84,6 +51,39 @@
       </div>
     </section>
   </main>
+
+  <!-- New task pop-up -->
+  <dialog id="new-task-dialog" class="dialog" aria-labelledby="new-heading">
+    <h2 id="new-heading" class="dialog__heading">New task</h2>
+
+    <div id="form-errors" class="error-summary" role="alert" hidden>
+      <p class="error-summary__title">Please fix the following:</p>
+      <ul id="form-error-list"></ul>
+    </div>
+
+    <form id="task-form" class="task-form" novalidate>
+      <div class="field">
+        <label for="field-title">Title</label>
+        <input id="field-title" name="title" type="text" maxlength="100" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="field-date">Date</label>
+        <input id="field-date" name="date" type="date">
+      </div>
+      <div class="field">
+        <label for="field-description">Description</label>
+        <textarea id="field-description" name="description" maxlength="1000" rows="4"></textarea>
+      </div>
+      <div class="field">
+        <label for="field-status">Status</label>
+        <select id="field-status" name="status"></select>
+      </div>
+      <div class="actions">
+        <button type="submit" class="button button--primary">Create task</button>
+        <button id="new-task-cancel" type="button" class="button">Cancel</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="js/storage.js"></script>
   <script src="js/tasks.js"></script>

@@ -40,6 +40,15 @@ function taskRow(page, title) {
   return taskRows(page).filter({ has: page.getByRole('link', { name: title, exact: true }) });
 }
 
+function newTaskDialog(page) {
+  return page.getByRole('dialog', { name: 'New task' });
+}
+
+async function openNewTaskDialog(page) {
+  await page.getByRole('link', { name: '+ New task' }).click();
+  await expect(newTaskDialog(page)).toBeVisible();
+}
+
 function isRealDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00Z`);
@@ -88,8 +97,7 @@ Given('no tasks exist', async ({ page }) => {
 
 When('I create a task with the following details:', async ({ page }, table) => {
   const task = table.rowsHash();
-  await page.getByRole('link', { name: '+ New task' }).click();
-  await expect(page.getByRole('heading', { name: 'New task', level: 1 })).toBeVisible();
+  await openNewTaskDialog(page);
 
   await page.getByLabel('Title').fill(task.title || '');
   await setDate(page, task.date || '');
@@ -97,6 +105,20 @@ When('I create a task with the following details:', async ({ page }, table) => {
   if (task.status) await page.getByLabel('Status').selectOption(task.status);
 
   await page.getByRole('button', { name: 'Create task' }).click();
+});
+
+When('I click {string}', async ({ page }, name) => {
+  const control = page.getByRole('link', { name, exact: true }).or(page.getByRole('button', { name, exact: true }));
+  await control.click();
+  if (name === '+ New task') await expect(newTaskDialog(page)).toBeVisible();
+});
+
+When('I enter the title {string}', async ({ page }, title) => {
+  await newTaskDialog(page).getByLabel('Title').fill(title);
+});
+
+When('I press Escape', async ({ page }) => {
+  await page.keyboard.press('Escape');
 });
 
 When('I view the task list', async ({ page }) => {
@@ -155,8 +177,44 @@ Then('I should see the error {string}', async ({ page }, message) => {
 });
 
 Then('the task should not be created', async ({ page }) => {
-  await expect(page.getByRole('heading', { name: 'New task', level: 1 })).toBeVisible();
   expect(await storedTaskCount(page)).toBe(0);
+});
+
+Then('I should see the new task pop-up', async ({ page }) => {
+  await expect(newTaskDialog(page)).toBeVisible();
+  await expect(newTaskDialog(page).getByRole('heading', { name: 'New task' })).toBeVisible();
+  // Opened with showModal(): backdrop, focus trap, and the page behind it is inert.
+  expect(await newTaskDialog(page).evaluate((dialog) => dialog.matches(':modal'))).toBe(true);
+  await expect(newTaskDialog(page).getByLabel('Title')).toBeFocused();
+});
+
+Then('the new task pop-up should still be open', async ({ page }) => {
+  await expect(newTaskDialog(page)).toBeVisible();
+});
+
+Then('the new task pop-up should be closed', async ({ page }) => {
+  await expect(newTaskDialog(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/$/);
+});
+
+Then('the pop-up should have the fields {string}, {string}, {string} and {string}',
+  async ({ page }, first, second, third, fourth) => {
+    for (const label of [first, second, third, fourth]) {
+      await expect(newTaskDialog(page).getByLabel(label, { exact: true })).toBeVisible();
+    }
+  });
+
+Then('the status should default to {string}', async ({ page }, status) => {
+  await expect(newTaskDialog(page).getByLabel('Status')).toHaveValue(status);
+});
+
+Then('the task list should be visible behind the pop-up', async ({ page }) => {
+  await expect(page.locator('#view-list')).toBeVisible();
+  await expect(page.locator('#list-heading')).toHaveText('Tasks');
+});
+
+Then('the title field should be empty', async ({ page }) => {
+  await expect(newTaskDialog(page).getByLabel('Title')).toHaveValue('');
 });
 
 Then('I should see {int} tasks', async ({ page }, count) => {
