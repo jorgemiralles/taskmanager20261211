@@ -11,6 +11,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
+    "@seriousme/openapi-schema-validator": "^2.12.0",
     "pg": "^8.23.1",
     "playwright-bdd": "^9.2.1"
   }

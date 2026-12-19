@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Source requirements** | [`api.feature`](./api.feature) |
+| **Source requirements** | [`api.feature`](./api.feature), [`docs.feature`](./docs.feature) |
 | **Builds on** | [`../start/spec.md`](../start/spec.md) (task fields, validation rules, messages) |
 | **Date** | 2026-12-19 |
-| **Status** | Approved (2026-12-19) |
+| **Status** | Approved (2026-12-19); §9 API documentation approved 2026-12-19 |
 
 ## 1. Overview
 
@@ -40,6 +40,8 @@ server/
 ├── package.json        # runtime dependencies: express 5, pg 8 (own lock file)
 ├── docker-compose.yml  # local PostgreSQL
 ├── schema.sql          # idempotent table definition
+├── openapi.json        # OpenAPI document (§9)
+├── docs/               # API documentation page (§9)
 └── src/
     ├── index.js        # entry point: config, schema, listen, graceful shutdown
     ├── app.js          # createApp(repository): routes and error handling
@@ -195,3 +197,56 @@ server and database is separate work, and needs authentication first (§7).
 | Reject an invalid update | §5 rules; nothing written |
 | Delete a task through the API | §4 Delete |
 | Unknown task ids are not found | §4 and §5 `Task not found` |
+
+## 9. API documentation
+
+| Address | Returns |
+|---|---|
+| `GET /api/openapi.json` | The OpenAPI 3.1 document, as JSON |
+| `GET /api/docs` | A web page (Swagger UI) showing every endpoint, with **Try it out** |
+
+### OpenAPI document (`server/openapi.json`)
+
+- Written by hand and served as is. Title `Task Manager API`; server URL `/`, so requests go
+  to the server that served the page.
+- Describes the five operations of §4, with these summaries: `List all tasks`,
+  `Create a task`, `Get a task`, `Update a task`, `Delete a task`.
+- Each operation lists its parameters, request body, and every response status of §4 and §5
+  that applies to it, including `413` and `500`, with an example for each body.
+- Shared schemas: `Task`, `NewTask` (`status` optional), `TaskUpdate` (`status` required) and
+  `Errors`. They carry the limits, formats and status values of §3 and §5.
+- The documentation addresses themselves are not listed.
+
+### Page (`server/docs/`)
+
+- Uses `swagger-ui-dist`, a new runtime dependency of `server/` only. Its files are served
+  from `/api/docs/assets/`, never from a CDN. Only the script and stylesheet the page needs
+  are served.
+- `swagger-ui-dist` depends on `@scarf/scarf`, which reports installations to a third party.
+  It is turned off with `"scarfSettings": { "enabled": false }` in `server/package.json`.
+- The external validator badge is off (`validatorUrl: null`), so the document is never sent
+  to another site.
+- The web app does not link to the page.
+- **Try it out** sends real requests: creating, updating or deleting there changes the real
+  tasks. The page's description says so.
+
+### Security
+
+The page is available to anyone who can reach the server. It gives no access beyond the API
+itself, which already has no authentication (§7).
+
+### Verification
+
+- `docs.feature` runs in the three browsers. The scenario added to `api.feature` runs in the
+  `api` project.
+- "Valid OpenAPI document" is checked with `@seriousme/openapi-schema-validator`, a dev-only
+  dependency of the root `package.json`.
+- "Exactly the endpoints of the API" compares the document's methods and paths with the
+  routes registered in the Express router, so adding an endpoint without documenting it
+  fails the tests.
+
+| Scenario | How it is met |
+|---|---|
+| Get the OpenAPI document | §9 OpenAPI document |
+| See every endpoint | §9 Page, summaries |
+| Try an endpoint from the page | §9 Page: Try it out, server URL `/` |

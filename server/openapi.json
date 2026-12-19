@@ -1,0 +1,488 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Task Manager API",
+    "version": "1.0.0",
+    "description": "Create, read, update and delete tasks.\n\n**Try it out** sends real requests: creating, updating or deleting here changes the real tasks."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Tasks"
+    }
+  ],
+  "paths": {
+    "/api/tasks": {
+      "get": {
+        "tags": [
+          "Tasks"
+        ],
+        "operationId": "listTasks",
+        "summary": "List all tasks",
+        "description": "Ordered by date, then creation time.",
+        "responses": {
+          "200": {
+            "description": "All tasks; an empty list when there are none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Task"
+                  }
+                },
+                "example": [
+                  {
+                    "id": "3f0c8a52-6f0e-4b7e-9d55-0c1f3a7be214",
+                    "title": "Write project plan",
+                    "date": "2026-12-15",
+                    "description": "Draft the plan for Q1 roadmap",
+                    "status": "Pending",
+                    "createdAt": "2026-12-11T10:30:00.000Z"
+                  }
+                ]
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Tasks"
+        ],
+        "operationId": "createTask",
+        "summary": "Create a task",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTask"
+              },
+              "example": {
+                "title": "Write project plan",
+                "date": "2026-12-15",
+                "description": "Draft the plan for Q1 roadmap",
+                "status": "Pending"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new task.",
+            "headers": {
+              "Location": {
+                "description": "Address of the new task.",
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/tasks/3f0c8a52-6f0e-4b7e-9d55-0c1f3a7be214"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                },
+                "example": {
+                  "id": "3f0c8a52-6f0e-4b7e-9d55-0c1f3a7be214",
+                  "title": "Write project plan",
+                  "date": "2026-12-15",
+                  "description": "Draft the plan for Q1 roadmap",
+                  "status": "Pending",
+                  "createdAt": "2026-12-11T10:30:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidTask"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/tasks/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "Task id. An id that is not a UUID is treated as unknown.",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Tasks"
+        ],
+        "operationId": "getTask",
+        "summary": "Get a task",
+        "responses": {
+          "200": {
+            "description": "The task.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                },
+                "example": {
+                  "id": "3f0c8a52-6f0e-4b7e-9d55-0c1f3a7be214",
+                  "title": "Write project plan",
+                  "date": "2026-12-15",
+                  "description": "Draft the plan for Q1 roadmap",
+                  "status": "Pending",
+                  "createdAt": "2026-12-11T10:30:00.000Z"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/TaskNotFound"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Tasks"
+        ],
+        "operationId": "updateTask",
+        "summary": "Update a task",
+        "description": "Replaces every editable field: an omitted `description` becomes empty, and `status` is required.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskUpdate"
+              },
+              "example": {
+                "title": "Write final project plan",
+                "date": "2026-12-15",
+                "description": "Draft the plan for Q1 roadmap",
+                "status": "Done"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated task.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                },
+                "example": {
+                  "id": "3f0c8a52-6f0e-4b7e-9d55-0c1f3a7be214",
+                  "title": "Write final project plan",
+                  "date": "2026-12-15",
+                  "description": "Draft the plan for Q1 roadmap",
+                  "status": "Done",
+                  "createdAt": "2026-12-11T10:30:00.000Z"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/TaskNotFound"
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidTask"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Tasks"
+        ],
+        "operationId": "deleteTask",
+        "summary": "Delete a task",
+        "responses": {
+          "204": {
+            "description": "The task was deleted."
+          },
+          "404": {
+            "$ref": "#/components/responses/TaskNotFound"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Status": {
+        "type": "string",
+        "enum": [
+          "Pending",
+          "In Progress",
+          "Done"
+        ]
+      },
+      "Task": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "date",
+          "description",
+          "status",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Surrounding spaces are removed."
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "A real calendar date, `YYYY-MM-DD`."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Surrounding spaces are removed."
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "NewTask": {
+        "type": "object",
+        "required": [
+          "title",
+          "date"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Surrounding spaces are removed."
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "A real calendar date, `YYYY-MM-DD`."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Surrounding spaces are removed.",
+            "default": ""
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status",
+            "default": "Pending"
+          }
+        }
+      },
+      "TaskUpdate": {
+        "type": "object",
+        "required": [
+          "title",
+          "date",
+          "status"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Surrounding spaces are removed."
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "A real calendar date, `YYYY-MM-DD`."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Surrounding spaces are removed.",
+            "default": ""
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          }
+        }
+      },
+      "Errors": {
+        "type": "object",
+        "required": [
+          "errors"
+        ],
+        "properties": {
+          "errors": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "message"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "enum": [
+                    "title",
+                    "date",
+                    "description",
+                    "status"
+                  ],
+                  "description": "Present only for validation errors."
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "InvalidTask": {
+        "description": "The task or the request body is invalid. All validation errors are listed.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Errors"
+            },
+            "example": {
+              "errors": [
+                {
+                  "field": "title",
+                  "message": "Title is required"
+                },
+                {
+                  "field": "date",
+                  "message": "Date is invalid"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "TaskNotFound": {
+        "description": "No task has this id.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Errors"
+            },
+            "example": {
+              "errors": [
+                {
+                  "message": "Task not found"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "TooLarge": {
+        "description": "The request body is over 100 kB.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Errors"
+            },
+            "example": {
+              "errors": [
+                {
+                  "message": "Request body is too large"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "BadRequest": {
+        "description": "Any other malformed request.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Errors"
+            },
+            "example": {
+              "errors": [
+                {
+                  "message": "Bad request"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "ServerError": {
+        "description": "Database or unexpected failure.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Errors"
+            },
+            "example": {
+              "errors": [
+                {
+                  "message": "Internal server error"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -45,7 +45,8 @@ specs first when requirements change.
   the data model, module APIs, validation rules, routes and UI details.
 - `specs/calendar/calendar.feature` and `specs/calendar/spec.md`: the calendar view (builds
   on the start spec).
-- `specs/api/api.feature` and `specs/api/spec.md`: the tasks API (endpoints, database, tests).
+- `specs/api/api.feature`, `specs/api/docs.feature` and `specs/api/spec.md`: the tasks API
+  (endpoints, database, tests) and its documentation page.
 
 A new feature gets its own folder, `specs/<feature-name>/`, holding `<feature-name>.feature`
 and `spec.md`; a change to an existing feature edits that feature's files in place.
@@ -104,6 +105,8 @@ approved.
 | `server/src/app.js` | Express app: `/api/tasks` routes, web app files, error handling |
 | `server/src/tasks.repository.js` | All SQL queries on tasks                            |
 | `server/src/validation.js` | API validation; same rules as `js/tasks.js`, change both  |
+| `server/openapi.json` | OpenAPI document of the API; update it with every endpoint change |
+| `server/docs/`      | Swagger UI page served at `/api/docs`                           |
 | `server/schema.sql` | Table definition, run at every server start (must be repeatable) |
 | `server/docker-compose.yml` | Local PostgreSQL with development and test databases     |
 | `e2e/database.js`   | Test database URL and its safety check                          |

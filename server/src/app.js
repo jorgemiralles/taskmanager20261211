@@ -4,7 +4,9 @@ const path = require('node:path');
 const express = require('express');
 const { validateTask } = require('./validation');
 
-const WEB_ROOT = path.join(__dirname, '..', '..');
+const SERVER_ROOT = path.join(__dirname, '..');
+const WEB_ROOT = path.join(SERVER_ROOT, '..');
+const SWAGGER_UI_ROOT = path.dirname(require.resolve('swagger-ui-dist/package.json'));
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 function sendError(res, status, message) {
@@ -55,6 +57,16 @@ function createTasksRouter(repository) {
   return router;
 }
 
+// The OpenAPI document and a page showing it; only the files the page needs are served.
+function addDocumentation(app) {
+  const serve = (address, root, file) => app.get(address, (req, res) => res.sendFile(file, { root }));
+  serve('/api/openapi.json', SERVER_ROOT, 'openapi.json');
+  serve('/api/docs', path.join(SERVER_ROOT, 'docs'), 'index.html');
+  serve('/api/docs/assets/docs.js', path.join(SERVER_ROOT, 'docs'), 'docs.js');
+  serve('/api/docs/assets/swagger-ui.css', SWAGGER_UI_ROOT, 'swagger-ui.css');
+  serve('/api/docs/assets/swagger-ui-bundle.js', SWAGGER_UI_ROOT, 'swagger-ui-bundle.js');
+}
+
 // Express recognises error handlers by their four parameters.
 function handleError(err, req, res, next) {
   if (res.headersSent) return next(err);
@@ -77,6 +89,7 @@ function createApp(repository) {
   // strict: false lets validation report JSON that is not an object with its own message.
   app.use('/api', express.json({ limit: '100kb', strict: false }));
   app.use('/api/tasks', createTasksRouter(repository));
+  addDocumentation(app);
 
   // Only the web app's own files are public, never the rest of the repository.
   app.get(['/', '/index.html'], (req, res) => res.sendFile('index.html', { root: WEB_ROOT }));

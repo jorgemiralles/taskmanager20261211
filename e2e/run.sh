@@ -11,12 +11,14 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-if [ ! -d node_modules/playwright-bdd ] || [ ! -d node_modules/@playwright/test ] || [ ! -d node_modules/pg ]; then
+if [ ! -d node_modules/playwright-bdd ] || [ ! -d node_modules/@playwright/test ] || [ ! -d node_modules/pg ] ||
+  [ ! -d node_modules/@seriousme/openapi-schema-validator ]; then
   echo "Installing dev dependencies..."
   # --no-bin-links: symlinks are not allowed on some mounted folders (e.g. sandboxes).
   npm install --no-bin-links
 fi
-if [ ! -d server/node_modules/express ] || [ ! -d server/node_modules/pg ]; then
+if [ ! -d server/node_modules/express ] || [ ! -d server/node_modules/pg ] ||
+  [ ! -d server/node_modules/swagger-ui-dist ]; then
   echo "Installing server dependencies..."
   npm install --prefix server --no-bin-links
 fi

@@ -137,3 +137,11 @@ Feature: Tasks API
       | PUT    | 00000000-0000-4000-8000-000000000000 |
       | DELETE | 00000000-0000-4000-8000-000000000000 |
       | GET    | not-a-real-id                        |
+
+  # --- Documentation ---
+
+  Scenario: Get the OpenAPI document
+    When I send a GET request to "/api/openapi.json"
+    Then the response status should be 200
+    And the response should be a valid OpenAPI document
+    And the document should describe exactly the endpoints of the API
