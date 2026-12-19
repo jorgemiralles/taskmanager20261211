@@ -1,0 +1,31 @@
+# Local PostgreSQL for development and tests. These credentials are not for production.
+name: taskmanager
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: taskmanager
+      POSTGRES_PASSWORD: taskmanager
+      POSTGRES_DB: taskmanager
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    configs:
+      - source: create-test-database
+        target: /docker-entrypoint-initdb.d/create-test-database.sql
+    healthcheck:
+      # Over TCP: the temporary server used during initialisation listens on a socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "taskmanager"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:
+
+configs:
+  create-test-database:
+    content: |
+      CREATE DATABASE taskmanager_test;

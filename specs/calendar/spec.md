@@ -15,7 +15,7 @@ back to the current month, and open a task from the calendar. The existing list,
 new task pop-up behave as before.
 
 All constraints from `start/spec.md` §1 still apply: plain HTML/CSS/JS, classic scripts, one
-IIFE per file exposing at most one global, `localStorage` only, no dependencies.
+IIFE per file exposing at most one global, tasks read through the API, no dependencies.
 
 ### In scope
 
@@ -37,21 +37,17 @@ IIFE per file exposing at most one global, `localStorage` only, no dependencies.
 
 ```
 js/
-├── storage.js
+├── api.js
 ├── tasks.js
 ├── calendar.js   # NEW: window.TaskCalendar, pure month/date helpers (no DOM)
 └── app.js        # calendar view rendering, routing, header nav
 ```
 
-Script order at the end of `<body>`: `storage.js`, `tasks.js`, `calendar.js`, `app.js`.
-
-The CI "Assemble site" step already copies the whole `js/` folder, so no workflow change is
-needed.
+Script order at the end of `<body>`: `api.js`, `tasks.js`, `calendar.js`, `app.js`.
 
 ## 3. Data model
 
-No changes. Tasks keep the shape from `start/spec.md` §3; the storage key stays
-`taskadmin.tasks`. No migration.
+No changes. Tasks keep the shape from `start/spec.md` §3.
 
 A **month key** is a string `YYYY-MM` (e.g. `2026-12`), month `01`–`12`, year `1000`–`9999`.
 
@@ -65,11 +61,11 @@ One new function on `window.TaskService`:
 
 | Function | Returns | Behaviour |
 |---|---|---|
-| `listInMonth(monthKey)` | `Task[]` | Tasks whose `date` starts with `monthKey + '-'`, in the same order as `list()` (date, then `createdAt`). Returns `[]` for an invalid month key. |
+| `listInMonth(monthKey)` | `Promise<Task[]>` | Calls `list()` and keeps the tasks whose `date` starts with `monthKey + '-'`, in the same order as `list()` (date, then `createdAt`). Gives `[]` for an invalid month key. Rejects on failure; the calendar then shows the grid with `Could not load tasks` and no "No tasks this month" message. |
 
 ## 6. Calendar helpers (`js/calendar.js`)
 
-`window.TaskCalendar`: pure functions, no DOM and no `localStorage`. Dates are handled as
+`window.TaskCalendar`: pure functions, no DOM and no requests. Dates are handled as
 `YYYY-MM-DD` / `YYYY-MM` strings and computed with `Date.UTC`, so time zones and daylight
 saving never shift a day.
 
@@ -196,7 +192,7 @@ and day number (from `data-date`, rendered by `app.js` as a visually distinct la
   (`setFixedTime`) before the page renders, so "current month" and "today" are
   deterministic.
 - `Given a task titled "<title>" with status "<status>" exists on "<date>"` seeds through
-  `TaskService.create`, like the other seeding steps.
+  `POST /api/tasks`, like the other seeding steps.
 - `When I go to the calendar for "<YYYY-MM>"` navigates to `#/calendar/<YYYY-MM>`.
 
 ### Scenario coverage

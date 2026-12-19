@@ -1,35 +1,47 @@
 // Step definitions for specs/start/taskadmin.feature (also shared by other features).
 const { expect } = require('@playwright/test');
 const { createBdd, test: base } = require('playwright-bdd');
+const { Pool } = require('pg');
+const { DATABASE_URL } = require('../database');
 
 // `scenario` holds state shared between the steps of one scenario.
 const test = base.extend({
+  databasePool: [async ({}, use) => {
+    const pool = new Pool({ connectionString: DATABASE_URL });
+    await use(pool);
+    await pool.end();
+  }, { scope: 'worker' }],
+  // Every scenario starts with an empty tasks table.
+  database: [async ({ databasePool }, use) => {
+    await databasePool.query('TRUNCATE tasks');
+    await use(databasePool);
+  }, { auto: true }],
   scenario: async ({}, use) => {
-    await use({ seededTasks: [], taskToDelete: null });
+    await use({ seededTasks: [], taskToDelete: null, otherPage: null, apiTasks: [], response: null });
   },
 });
 
 const { Given, When, Then } = createBdd(test);
 
-const STORAGE_KEY = 'taskadmin.tasks';
-
 // --- Helpers ---
 
-// Seeds through TaskService.create so seeded data passes the app's own validation.
+async function createTask(request, task) {
+  const response = await request.post('/api/tasks', { data: task });
+  expect(response.status(), await response.text()).toBe(201);
+  return response.json();
+}
+
+// Seeds through the API, one by one to keep their order, so seeded data is validated.
 async function seedTasks(page, scenario, tasks) {
-  const errors = await page.evaluate((list) => {
-    return list.flatMap((task) => {
-      const result = window.TaskService.create(task);
-      return result.ok ? [] : result.errors;
-    });
-  }, tasks);
-  expect(errors, 'seeded tasks should be valid').toEqual([]);
+  for (const task of tasks) await createTask(page.request, task);
   scenario.seededTasks.push(...tasks);
   await page.reload();
 }
 
-async function storedTaskCount(page) {
-  return page.evaluate((key) => JSON.parse(localStorage.getItem(key) || '[]').length, STORAGE_KEY);
+async function storedTasks(request) {
+  const response = await request.get('/api/tasks');
+  expect(response.status()).toBe(200);
+  return response.json();
 }
 
 function taskRows(page) {
@@ -88,9 +100,13 @@ Given('a task titled {string} exists', async ({ page, scenario }, title) => {
   await seedTasks(page, scenario, [{ title, date: '2026-12-10', description: '', status: 'Pending' }]);
 });
 
-Given('no tasks exist', async ({ page }) => {
-  await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
+Given('no tasks exist', async ({ page, database }) => {
+  await database.query('TRUNCATE tasks');
   await page.reload();
+});
+
+Given('the server cannot be reached', async ({ page }) => {
+  await page.route('**/api/**', (route) => route.abort());
 });
 
 // --- Actions ---
@@ -132,6 +148,8 @@ When('I press Escape', async ({ page }) => {
 
 When('I view the task list', async ({ page }) => {
   await page.goto('/#/');
+  // Going to the address already shown does not load the tasks again; reloading does.
+  await page.reload();
   await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
 });
 
@@ -163,7 +181,19 @@ async function clickDeleteAndAnswer(page, title, accept) {
   await page.getByRole('button', { name: `Delete task ${title}`, exact: true }).click();
 }
 
+When('I open the app in another browser', async ({ page, browser, scenario }) => {
+  // Wait until the task is saved. A new context shares no storage with the first one.
+  await expect(page.getByRole('status')).toHaveText('Task created');
+  const context = await browser.newContext();
+  scenario.otherPage = await context.newPage();
+  await scenario.otherPage.goto('/#/');
+});
+
 // --- Outcomes ---
+
+Then('the other browser should list a task titled {string}', async ({ scenario }, title) => {
+  await expect(taskRow(scenario.otherPage, title)).toHaveCount(1);
+});
 
 Then('I should see a confirmation that the task was created', async ({ page }) => {
   await expect(page.getByRole('status')).toHaveText('Task created');
@@ -182,11 +212,11 @@ Then('the task list should not contain a task titled {string}', async ({ page },
 });
 
 Then('I should see the error {string}', async ({ page }, message) => {
-  await expect(page.getByRole('alert')).toContainText(message);
+  await expect(page.getByRole('alert').filter({ hasText: message })).toBeVisible();
 });
 
-Then('the task should not be created', async ({ page }) => {
-  expect(await storedTaskCount(page)).toBe(0);
+Then('the task should not be created', async ({ request }) => {
+  expect(await storedTasks(request)).toEqual([]);
 });
 
 Then('I should see the new task pop-up', async ({ page }) => {
@@ -259,4 +289,8 @@ Then('I should see the message {string}', async ({ page }, message) => {
   await expect(page.getByText(message, { exact: true })).toBeVisible();
 });
 
-module.exports = { test, seedTasks };
+Then('I should not see the message {string}', async ({ page }, message) => {
+  await expect(page.getByText(message, { exact: true })).toBeHidden();
+});
+
+module.exports = { test, seedTasks, createTask, storedTasks };

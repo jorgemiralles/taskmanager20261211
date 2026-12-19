@@ -1,6 +1,6 @@
 name: CI
 
-# One pipeline: run the E2E tests in every browser, then (on main only) deploy to GitHub Pages.
+# Run the API tests, and the E2E tests in every browser.
 on:
   push:
     branches: [main]
@@ -12,18 +12,33 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # Cancel superseded PR runs, but never interrupt a deployment from main.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   e2e:
-    name: E2E (${{ matrix.browser }})
+    name: E2E (${{ matrix.project }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        project: [api, chromium, firefox, webkit]
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: taskmanager
+          POSTGRES_PASSWORD: taskmanager
+          POSTGRES_DB: taskmanager_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U taskmanager"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://taskmanager:taskmanager@localhost:5432/taskmanager_test
     steps:
       - uses: actions/checkout@v7
 
@@ -31,21 +46,27 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          npm ci
+          npm ci --prefix server
 
-      - name: Install ${{ matrix.browser }} and system dependencies
-        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Install ${{ matrix.project }} and system dependencies
+        if: ${{ matrix.project != 'api' }}
+        run: npx playwright install --with-deps ${{ matrix.project }}
 
       - name: Run E2E tests
-        run: npm test -- --project=${{ matrix.browser }}
+        run: npm test -- --project=${{ matrix.project }}
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-${{ matrix.browser }}
+          name: playwright-report-${{ matrix.project }}
           path: playwright-report/
           retention-days: 14
 
@@ -53,38 +74,6 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:
-          name: test-results-${{ matrix.browser }}
+          name: test-results-${{ matrix.project }}
           path: test-results/
           retention-days: 14
-
-  deploy:
-    name: Deploy to GitHub Pages
-    needs: e2e
-    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/configure-pages@v6
-
-      # Publish only the app, not specs, tests or tooling.
-      - name: Assemble site
-        run: |
-          mkdir -p _site
-          cp -r index.html css js _site/
-
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: _site
-
-      - name: Deploy
-        id: deployment
-        uses: actions/deploy-pages@v5

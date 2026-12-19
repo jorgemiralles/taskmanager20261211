@@ -1,32 +1,38 @@
 // @ts-check
 const { defineConfig, devices } = require('@playwright/test');
 const { defineBddConfig } = require('playwright-bdd');
+const { DATABASE_URL } = require('./e2e/database');
 
 const testDir = defineBddConfig({
   features: 'specs/**/*.feature',
   steps: 'e2e/steps/*.js',
 });
 
-const PORT = 8000;
+// Not the development port, so a running development server is never used for tests.
+const BASE_URL = 'http://127.0.0.1:3100';
+const API_TESTS = /api\.feature/;
 
 module.exports = defineConfig({
   testDir,
-  fullyParallel: true,
+  // All scenarios share one database, which is emptied before each of them.
+  workers: 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: `http://localhost:${PORT}`,
+    baseURL: BASE_URL,
     trace: 'on-first-retry',
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    { name: 'api', testMatch: API_TESTS },
+    { name: 'chromium', testIgnore: API_TESTS, use: { ...devices['Desktop Chrome'] } },
+    { name: 'firefox', testIgnore: API_TESTS, use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', testIgnore: API_TESTS, use: { ...devices['Desktop Safari'] } },
   ],
   webServer: {
-    command: `python3 -m http.server ${PORT}`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
+    command: 'node server/src/index.js',
+    env: { DATABASE_URL, HOST: '127.0.0.1', PORT: '3100' },
+    url: BASE_URL,
+    reuseExistingServer: false,
   },
 });

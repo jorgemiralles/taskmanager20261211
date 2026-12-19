@@ -5,10 +5,6 @@
   var TITLE_MAX = 100;
   var DESCRIPTION_MAX = 1000;
 
-  function generateId() {
-    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
-  }
-
   function isValidDate(value) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
     var parts = value.split('-').map(Number);
@@ -61,66 +57,61 @@
     return validateFields(input).map(function (e) { return e.message; });
   }
 
-  function create(input) {
+  function taskPath(id) {
+    return '/tasks/' + encodeURIComponent(id);
+  }
+
+  function unexpected(response) {
+    return new Error('Unexpected response ' + response.status);
+  }
+
+  // Never rejects: failures are reported like validation errors, so the form can show them.
+  async function create(input) {
     var fieldErrors = validateFields(input);
-    if (fieldErrors.length) {
-      return {
-        ok: false,
-        errors: fieldErrors.map(function (e) { return e.message; }),
-        fields: fieldErrors.map(function (e) { return e.field; })
-      };
+    if (!fieldErrors.length) {
+      try {
+        var response = await window.TaskApi.request('POST', '/tasks', normalize(input));
+        if (response.status === 201) return { ok: true, task: response.data };
+        if (response.status !== 400) throw unexpected(response);
+        fieldErrors = response.data.errors;
+      } catch (e) {
+        fieldErrors = [{ message: 'Could not save the task' }];
+      }
     }
-
-    var v = normalize(input);
-    var task = {
-      id: generateId(),
-      title: v.title,
-      date: v.date,
-      description: v.description,
-      status: v.status,
-      createdAt: new Date().toISOString()
+    return {
+      ok: false,
+      errors: fieldErrors.map(function (e) { return e.message; }),
+      fields: fieldErrors.map(function (e) { return e.field; }).filter(Boolean)
     };
-
-    var tasks = window.TaskStorage.load();
-    tasks.push(task);
-    if (!window.TaskStorage.save(tasks)) {
-      return { ok: false, errors: ['Could not save the task'], fields: [] };
-    }
-    return { ok: true, task: task };
   }
 
-  function compare(a, b) {
-    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-    if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? -1 : 1;
-    return 0;
+  async function list() {
+    var response = await window.TaskApi.request('GET', '/tasks');
+    if (response.status !== 200) throw unexpected(response);
+    return response.data;
   }
 
-  function list() {
-    return window.TaskStorage.load().slice().sort(compare);
-  }
-
-  // monthKey is 'YYYY-MM'; returns [] when it is not a valid month.
-  function listInMonth(monthKey) {
+  // monthKey is 'YYYY-MM'; gives [] when it is not a valid month.
+  async function listInMonth(monthKey) {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(monthKey))) return [];
     var prefix = monthKey + '-';
-    return list().filter(function (task) {
-      return typeof task.date === 'string' && task.date.indexOf(prefix) === 0;
+    return (await list()).filter(function (task) {
+      return task.date.indexOf(prefix) === 0;
     });
   }
 
-  function get(id) {
-    var tasks = window.TaskStorage.load();
-    for (var i = 0; i < tasks.length; i++) {
-      if (tasks[i].id === id) return tasks[i];
-    }
-    return null;
+  async function get(id) {
+    var response = await window.TaskApi.request('GET', taskPath(id));
+    if (response.status === 404) return null;
+    if (response.status !== 200) throw unexpected(response);
+    return response.data;
   }
 
-  function remove(id) {
-    var tasks = window.TaskStorage.load();
-    var remaining = tasks.filter(function (t) { return t.id !== id; });
-    if (remaining.length === tasks.length) return false;
-    return window.TaskStorage.save(remaining);
+  async function remove(id) {
+    var response = await window.TaskApi.request('DELETE', taskPath(id));
+    if (response.status === 404) return false;
+    if (response.status !== 204) throw unexpected(response);
+    return true;
   }
 
   window.TaskService = {

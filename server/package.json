@@ -1,0 +1,17 @@
+{
+  "name": "taskmanager-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tasks API (Express + PostgreSQL); also serves the web app",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "pg": "^8.23.1"
+  }
+}

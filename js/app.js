@@ -2,7 +2,6 @@
   'use strict';
 
   var NOTIFY_MS = 3000;
-  var STORAGE_ERROR = 'Could not save changes. Storage may be full or disabled.';
 
   var views = {
     list: document.getElementById('view-list'),
@@ -12,6 +11,7 @@
 
   var els = {
     notification: document.getElementById('notification'),
+    loadError: document.getElementById('load-error'),
     navList: document.getElementById('nav-list'),
     navCalendar: document.getElementById('nav-calendar'),
     calendarHeading: document.getElementById('calendar-heading'),
@@ -26,6 +26,7 @@
     table: document.getElementById('task-table'),
     rows: document.getElementById('task-rows'),
     newTaskDialog: document.getElementById('new-task-dialog'),
+    newTaskSubmit: document.getElementById('new-task-submit'),
     newTaskCancel: document.getElementById('new-task-cancel'),
     titleField: document.getElementById('field-title'),
     form: document.getElementById('task-form'),
@@ -42,6 +43,8 @@
   var notifyTimer = null;
   var isFirstRender = true;
   var currentView = null;
+  var latestLoad = 0;
+  var formSession = 0;
 
   // ---------- Helpers ----------
 
@@ -111,6 +114,7 @@
       els.newTaskDialog.close();
     }
 
+    // The pop-up opens at once; the list behind it follows when its data arrives.
     if (hash === '#/new') {
       renderList();
       openNewTaskDialog();
@@ -123,10 +127,42 @@
     }
   }
 
+  // Loads a view's data, then renders it. A response that arrives after the user has moved
+  // on is ignored.
+  async function loadThen(promise, onLoaded, onFailed) {
+    var load = ++latestLoad;
+    var data;
+    var failed = false;
+    try {
+      data = await promise;
+    } catch (e) {
+      failed = true;
+    }
+    if (load !== latestLoad) return;
+
+    els.loadError.textContent = failed ? 'Could not load tasks' : '';
+    els.loadError.hidden = !failed;
+    if (failed) {
+      onFailed();
+    } else {
+      onLoaded(data);
+    }
+  }
+
   // ---------- List view ----------
 
   function renderList() {
-    var tasks = window.TaskService.list();
+    loadThen(window.TaskService.list(), showList, showListWithoutTasks);
+  }
+
+  function showListWithoutTasks() {
+    els.rows.textContent = '';
+    els.table.hidden = true;
+    els.emptyMessage.hidden = true;
+    showView('list');
+  }
+
+  function showList(tasks) {
     els.rows.textContent = '';
 
     if (tasks.length === 0) {
@@ -163,6 +199,7 @@
     del.type = 'button';
     del.setAttribute('data-action', 'delete');
     del.setAttribute('data-id', task.id);
+    del.setAttribute('data-title', task.title);
     del.setAttribute('aria-label', 'Delete task ' + task.title);
     actionCell.appendChild(del);
 
@@ -177,6 +214,7 @@
 
   function openNewTaskDialog() {
     if (els.newTaskDialog.open) return;
+    formSession++;
     resetForm();
     els.newTaskDialog.showModal();
     els.titleField.focus();
@@ -210,21 +248,37 @@
   function resetForm() {
     els.form.reset();
     els.statusSelect.value = window.TaskService.STATUSES[0];
+    els.newTaskSubmit.disabled = false;
     clearFormErrors();
   }
 
-  function onSubmit(event) {
+  async function onSubmit(event) {
     event.preventDefault();
+    if (els.newTaskSubmit.disabled) return;
     clearFormErrors();
+    els.newTaskSubmit.disabled = true;
+    var session = formSession;
 
     var f = els.form.elements;
-    var result = window.TaskService.create({
+    var result = await window.TaskService.create({
       title: f.title.value,
       date: f.date.value,
       description: f.description.value,
       status: f.status.value
     });
 
+    // The pop-up was closed (and maybe opened again) while the task was being saved.
+    if (session !== formSession || !els.newTaskDialog.open) {
+      if (result.ok) {
+        notify('Task created', 'success');
+        route();
+      } else {
+        notify(result.errors[0], 'error');
+      }
+      return;
+    }
+
+    els.newTaskSubmit.disabled = false;
     if (!result.ok) {
       showFormErrors(result.errors, result.fields);
       return;
@@ -246,6 +300,17 @@
       if (requestedMonth !== undefined) history.replaceState(null, '', '#/calendar');
     }
 
+    loadThen(window.TaskService.listInMonth(monthKey), function (tasks) {
+      showCalendar(monthKey, tasks);
+      els.calendarEmpty.hidden = tasks.length > 0;
+    }, function () {
+      showCalendar(monthKey, []);
+      els.calendarEmpty.hidden = true;
+    });
+  }
+
+  function showCalendar(monthKey, tasks) {
+    var calendar = window.TaskCalendar;
     var label = calendar.monthLabel(monthKey);
     els.calendarHeading.textContent = label;
     els.calendarCaption.textContent = label;
@@ -253,7 +318,6 @@
     els.calendarNext.href = '#/calendar/' + calendar.addMonths(monthKey, 1);
 
     var tasksByDate = {};
-    var tasks = window.TaskService.listInMonth(monthKey);
     tasks.forEach(function (task) {
       (tasksByDate[task.date] = tasksByDate[task.date] || []).push(task);
     });
@@ -268,7 +332,6 @@
       els.calendarWeeks.appendChild(tr);
     });
 
-    els.calendarEmpty.hidden = tasks.length > 0;
     showView('calendar');
   }
 
@@ -326,7 +389,10 @@
   // ---------- Detail view ----------
 
   function renderDetail(id) {
-    var task = window.TaskService.get(id);
+    loadThen(window.TaskService.get(id), showDetail, showListWithoutTasks);
+  }
+
+  function showDetail(task) {
     if (!task) {
       navigate('#/');
       notify('Task not found', 'error');
@@ -347,30 +413,34 @@
     }
 
     els.detailDelete.setAttribute('data-id', task.id);
+    els.detailDelete.setAttribute('data-title', task.title);
     els.detailDelete.setAttribute('aria-label', 'Delete task ' + task.title);
     showView('detail');
   }
 
   // ---------- Delete ----------
 
-  function deleteTask(id) {
-    var task = window.TaskService.get(id);
-    if (!task) {
-      navigate('#/');
-      notify('Task not found', 'error');
-      return;
-    }
+  async function deleteTask(button) {
+    var title = button.getAttribute('data-title');
+    if (!window.confirm('Delete task "' + title + '"? This cannot be undone.')) return;
 
-    var confirmed = window.confirm('Delete task "' + task.title + '"? This cannot be undone.');
-    if (!confirmed) return;
-
-    if (!window.TaskService.remove(id)) {
-      notify(STORAGE_ERROR, 'error');
+    var removed;
+    button.disabled = true;
+    try {
+      removed = await window.TaskService.remove(button.getAttribute('data-id'));
+    } catch (e) {
+      notify('Could not delete the task', 'error');
       return;
+    } finally {
+      button.disabled = false;
     }
 
     navigate('#/');
-    notify('Task deleted', 'success');
+    if (removed) {
+      notify('Task deleted', 'success');
+    } else {
+      notify('Task not found', 'error');
+    }
   }
 
   // ---------- Init ----------
@@ -392,11 +462,11 @@
 
     els.rows.addEventListener('click', function (event) {
       var button = event.target.closest('[data-action="delete"]');
-      if (button) deleteTask(button.getAttribute('data-id'));
+      if (button) deleteTask(button);
     });
 
     els.detailDelete.addEventListener('click', function () {
-      deleteTask(els.detailDelete.getAttribute('data-id'));
+      deleteTask(els.detailDelete);
     });
 
     window.addEventListener('hashchange', route);

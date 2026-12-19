@@ -44,15 +44,15 @@ feature, update that feature's `spec.md` instead). Use `specs/start/spec.md` as 
 for structure and level of detail. Cover:
 
 - Summary and scope (in / out)
-- Data model changes (task shape, storage key `taskadmin.tasks`, migration of existing data)
-- Module API changes (`TaskStorage`, `TaskService`, `app.js`) with signatures and return values
+- Data model changes (task shape, `server/schema.sql`, migration of existing data)
+- Module API changes (`/api/tasks`, `TaskApi`, `TaskService`, `app.js`) with signatures and return values
 - Validation rules and exact error / UI messages
 - Routes and UI (views, fields, labels, buttons, focus, accessibility)
 - Security (no `innerHTML` with task data)
 - Verification: a scenario-coverage table mapping each scenario to the spec section that meets it
 
 Respect the tech rules in `AGENTS.md`: plain HTML/CSS/JS, classic scripts, IIFEs, one global
-per script, `localStorage` only, no runtime dependencies.
+per script, data only through the tasks API, no runtime dependencies in the web app.
 
 If the feature changes project scope or structure, also update `AGENTS.md` accordingly.
 
@@ -65,16 +65,14 @@ and ask again until approved.
 
 ## 6. Build
 
-- Implement exactly what the approved spec says, in `index.html`, `css/styles.css` and `js/`.
-- Keep `js/storage.js` the only file touching `localStorage`; keep the script load order
+- Implement exactly what the approved spec says, in `index.html`, `css/styles.css`, `js/` and `server/`.
+- Keep `js/api.js` the only file calling `fetch`; keep the script load order
   listed in `AGENTS.md`.
-- If you add app files or folders, add them to the "Assemble site" step in
-  `.github/workflows/ci.yml`.
 - If you find the spec is wrong or incomplete, update the spec first and tell the user.
 
 ## 7. Run
 
-- Serve the app: `python3 -m http.server 8000` (bind `0.0.0.0` in a sandbox and ask the user
+- Start the database and server (see `AGENTS.md` Commands; `HOST=0.0.0.0` in a sandbox and ask the user
   to publish the port if they want to look at it).
 - Walk through each scenario of the story manually (e.g. with Playwright or curl + page
   checks) and confirm the behaviour, including that existing features still work.

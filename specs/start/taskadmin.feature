@@ -112,3 +112,38 @@ Feature: Task administration
     When I delete the task "Send report"
     And I cancel the deletion
     Then the task list should contain a task titled "Send report"
+
+  # --- Shared storage ---
+
+  Scenario: Tasks are shared between browsers
+    When I create a task with the following details:
+      | title  | Write project plan |
+      | date   | 2026-12-15         |
+      | status | Pending            |
+    And I open the app in another browser
+    Then the other browser should list a task titled "Write project plan"
+
+  # --- Connection errors ---
+
+  Scenario: Show an error when tasks cannot be loaded
+    Given the server cannot be reached
+    When I view the task list
+    Then I should see the error "Could not load tasks"
+    And I should not see the message "No tasks yet"
+
+  Scenario: Keep the pop-up open when the task cannot be saved
+    Given the server cannot be reached
+    When I create a task with the following details:
+      | title  | Write project plan |
+      | date   | 2026-12-15         |
+      | status | Pending            |
+    Then I should see the error "Could not save the task"
+    And the new task pop-up should still be open
+
+  Scenario: Keep the task when it cannot be deleted
+    Given a task titled "Send report" exists
+    And the server cannot be reached
+    When I delete the task "Send report"
+    And I confirm the deletion
+    Then I should see the message "Could not delete the task"
+    And the task list should contain a task titled "Send report"
