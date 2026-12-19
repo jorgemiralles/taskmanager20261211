@@ -145,6 +145,10 @@ DATABASE_URL=postgres://taskmanager:taskmanager@localhost:5432/taskmanager npm s
 
 Then open `http://localhost:3000`.
 
+- `npm run start:production` reads the production settings from `server/.env.production`, which
+  is git-ignored; `server/.env.example` shows its format. Variables already set in the shell
+  take precedence over the file. The connection uses TLS with certificate checks
+  (`sslmode=verify-full`).
 - The server exits with a clear message if `DATABASE_URL` is missing or the database cannot
   be reached.
 - The Compose credentials are for local development only, and its port is bound to

@@ -157,6 +157,7 @@ No build step. Install once: `npm install --prefix server` for the server, and f
 |-------|---------|
 | Database | `docker compose -f server/docker-compose.yml up -d --wait` (needed to run and to test) |
 | Run   | `DATABASE_URL=postgres://taskmanager:taskmanager@localhost:5432/taskmanager npm start --prefix server`, then open `http://localhost:3000` |
+| Run with the production database | `npm run start:production --prefix server`; reads `server/.env.production` (git-ignored, see `server/.env.example`). Changes real data |
 | Reset data | `docker compose -f server/docker-compose.yml exec db psql -U taskmanager -c 'TRUNCATE tasks'` |
 | Test  | `npm test` (generates tests from `.feature` files, then runs the API tests and all browsers) |
 | Test (bash) | `e2e/run.sh [playwright args]`, e.g. `e2e/run.sh --project=chromium -g "Delete a task"`; installs dev deps if missing |

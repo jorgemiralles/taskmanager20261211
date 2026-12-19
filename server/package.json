@@ -5,7 +5,8 @@
   "description": "Tasks API (Express + PostgreSQL); also serves the web app",
   "main": "src/index.js",
   "scripts": {
-    "start": "node src/index.js"
+    "start": "node src/index.js",
+    "start:production": "node --env-file=.env.production src/index.js"
   },
   "engines": {
     "node": ">=24"
