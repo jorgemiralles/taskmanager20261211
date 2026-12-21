@@ -5,7 +5,7 @@
 | **Source requirements** | [`calendar.feature`](./calendar.feature) |
 | **Builds on** | [`../start/spec.md`](../start/spec.md) (data model, storage, task service, UI conventions) |
 | **Date** | 2026-12-18 |
-| **Status** | Approved (2026-12-18) |
+| **Status** | Approved (2026-12-18); updated 2026-12-21 for the REST API (async `listInMonth`) |
 
 ## 1. Overview
 
@@ -15,7 +15,8 @@ back to the current month, and open a task from the calendar. The existing list,
 new task pop-up behave as before.
 
 All constraints from `start/spec.md` §1 still apply: plain HTML/CSS/JS, classic scripts, one
-IIFE per file exposing at most one global, `localStorage` only, no dependencies.
+IIFE per file exposing at most one global, tasks loaded through `TaskService` (REST API), no
+dependencies.
 
 ### In scope
 
@@ -37,21 +38,20 @@ IIFE per file exposing at most one global, `localStorage` only, no dependencies.
 
 ```
 js/
-├── storage.js
 ├── tasks.js
 ├── calendar.js   # NEW: window.TaskCalendar, pure month/date helpers (no DOM)
 └── app.js        # calendar view rendering, routing, header nav
 ```
 
-Script order at the end of `<body>`: `storage.js`, `tasks.js`, `calendar.js`, `app.js`.
+Script order at the end of `<body>`: `tasks.js`, `calendar.js`, `app.js`.
 
 The CI "Assemble site" step already copies the whole `js/` folder, so no workflow change is
 needed.
 
 ## 3. Data model
 
-No changes. Tasks keep the shape from `start/spec.md` §3; the storage key stays
-`taskadmin.tasks`. No migration.
+No changes. Tasks keep the shape from `start/spec.md` §3 and are stored by the server
+(see `start/spec.md` §4).
 
 A **month key** is a string `YYYY-MM` (e.g. `2026-12`), month `01`–`12`, year `1000`–`9999`.
 
@@ -65,7 +65,7 @@ One new function on `window.TaskService`:
 
 | Function | Returns | Behaviour |
 |---|---|---|
-| `listInMonth(monthKey)` | `Task[]` | Tasks whose `date` starts with `monthKey + '-'`, in the same order as `list()` (date, then `createdAt`). Returns `[]` for an invalid month key. |
+| `listInMonth(monthKey)` | `Promise<{ ok, tasks } \| { ok: false, errors }>` | Tasks whose `date` starts with `monthKey + '-'`, in the same order as `list()` (date, then `createdAt`). Resolves to `{ ok: true, tasks: [] }` for an invalid month key. See `start/spec.md` §5 for errors. |
 
 ## 6. Calendar helpers (`js/calendar.js`)
 
@@ -151,6 +151,9 @@ or deleting a task the app still returns to the list.
   `calendar__cell--outside`.
 - **Today:** the cell whose date equals `TaskCalendar.today()` gets class
   `calendar__cell--today` (highlighted day number) and `aria-current="date"`.
+- **Loading failed:** the grid still shows (without tasks), with the message
+  `Could not load tasks` below it instead of the empty-month message, and the error
+  notification is shown.
 - **Empty month:** when `listInMonth(key)` is empty, show `<p class="empty">No tasks this
   month</p>` below the grid (the grid still shows).
 - Re-render from `TaskService` every time the view is shown (no cached copy).
