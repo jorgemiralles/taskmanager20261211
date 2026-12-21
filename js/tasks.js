@@ -2,130 +2,107 @@
   'use strict';
 
   var STATUSES = ['Pending', 'In Progress', 'Done'];
-  var TITLE_MAX = 100;
-  var DESCRIPTION_MAX = 1000;
+  var BASE_URL = 'api/tasks';
+  var UNREACHABLE = 'Could not reach the server';
 
-  function generateId() {
-    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+  function failure(errors, fields) {
+    return { ok: false, errors: errors, fields: fields || [] };
   }
 
-  function isValidDate(value) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-    var parts = value.split('-').map(Number);
-    var y = parts[0];
-    var m = parts[1];
-    var d = parts[2];
-    var dt = new Date(Date.UTC(y, m - 1, d));
-    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  // Sends one request and never rejects: resolves to { status, body } or to null when the
+  // server could not be reached, answered with 5xx, or sent a body that is not JSON.
+  function request(method, url, payload) {
+    var options = { method: method, headers: { Accept: 'application/json' } };
+    if (payload !== undefined) {
+      options.headers['Content-Type'] = 'application/json';
+      options.body = JSON.stringify(payload);
+    }
+    return fetch(url, options)
+      .then(function (response) {
+        if (response.status >= 500) return null;
+        if (response.status === 204) return { status: 204, body: null };
+        return response.json().then(function (body) {
+          return { status: response.status, body: body };
+        });
+      })
+      .catch(function () {
+        return null;
+      });
   }
 
-  function normalize(input) {
-    input = input || {};
+  function errorsOf(body) {
+    var errors = body && Array.isArray(body.errors) ? body.errors : [];
     return {
-      title: String(input.title || '').trim(),
-      date: String(input.date || '').trim(),
-      description: String(input.description || '').trim(),
-      status: String(input.status || '')
+      messages: errors.map(function (e) { return e.message; }),
+      fields: errors.filter(function (e) { return e.field; }).map(function (e) { return e.field; })
     };
   }
 
-  // Returns a list of { field, message } objects; empty when valid.
-  function validateFields(input) {
-    var v = normalize(input);
-    var errors = [];
-
-    if (!v.title) {
-      errors.push({ field: 'title', message: 'Title is required' });
-    } else if (v.title.length > TITLE_MAX) {
-      errors.push({ field: 'title', message: 'Title must be 100 characters or fewer' });
-    }
-
-    if (!v.date) {
-      errors.push({ field: 'date', message: 'Date is required' });
-    } else if (!isValidDate(v.date)) {
-      errors.push({ field: 'date', message: 'Date is invalid' });
-    }
-
-    if (v.description.length > DESCRIPTION_MAX) {
-      errors.push({ field: 'description', message: 'Description must be 1000 characters or fewer' });
-    }
-
-    if (STATUSES.indexOf(v.status) === -1) {
-      errors.push({ field: 'status', message: 'Status is invalid' });
-    }
-
-    return errors;
-  }
-
-  function validate(input) {
-    return validateFields(input).map(function (e) { return e.message; });
+  function taskUrl(id) {
+    return BASE_URL + '/' + encodeURIComponent(id);
   }
 
   function create(input) {
-    var fieldErrors = validateFields(input);
-    if (fieldErrors.length) {
-      return {
-        ok: false,
-        errors: fieldErrors.map(function (e) { return e.message; }),
-        fields: fieldErrors.map(function (e) { return e.field; })
-      };
-    }
-
-    var v = normalize(input);
-    var task = {
-      id: generateId(),
-      title: v.title,
-      date: v.date,
-      description: v.description,
-      status: v.status,
-      createdAt: new Date().toISOString()
+    input = input || {};
+    var payload = {
+      title: String(input.title || ''),
+      date: String(input.date || ''),
+      description: String(input.description || ''),
+      status: String(input.status || '')
     };
-
-    var tasks = window.TaskStorage.load();
-    tasks.push(task);
-    if (!window.TaskStorage.save(tasks)) {
-      return { ok: false, errors: ['Could not save the task'], fields: [] };
-    }
-    return { ok: true, task: task };
-  }
-
-  function compare(a, b) {
-    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-    if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? -1 : 1;
-    return 0;
-  }
-
-  function list() {
-    return window.TaskStorage.load().slice().sort(compare);
-  }
-
-  // monthKey is 'YYYY-MM'; returns [] when it is not a valid month.
-  function listInMonth(monthKey) {
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(monthKey))) return [];
-    var prefix = monthKey + '-';
-    return list().filter(function (task) {
-      return typeof task.date === 'string' && task.date.indexOf(prefix) === 0;
+    return request('POST', BASE_URL, payload).then(function (res) {
+      if (res && res.status === 201) return { ok: true, task: res.body };
+      if (res && res.status === 400) {
+        var errors = errorsOf(res.body);
+        if (errors.messages.length) return failure(errors.messages, errors.fields);
+      }
+      return failure([UNREACHABLE]);
     });
   }
 
-  function get(id) {
-    var tasks = window.TaskStorage.load();
-    for (var i = 0; i < tasks.length; i++) {
-      if (tasks[i].id === id) return tasks[i];
+  function list() {
+    return request('GET', BASE_URL).then(function (res) {
+      if (res && res.status === 200 && Array.isArray(res.body)) return { ok: true, tasks: res.body };
+      return failure([UNREACHABLE]);
+    });
+  }
+
+  // monthKey is 'YYYY-MM'; resolves to an empty list without a request when it is invalid.
+  function listInMonth(monthKey) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(monthKey))) {
+      return Promise.resolve({ ok: true, tasks: [] });
     }
-    return null;
+    var prefix = monthKey + '-';
+    return list().then(function (result) {
+      if (!result.ok) return result;
+      return {
+        ok: true,
+        tasks: result.tasks.filter(function (task) {
+          return typeof task.date === 'string' && task.date.indexOf(prefix) === 0;
+        })
+      };
+    });
+  }
+
+  // Resolves to { ok: true, task } where task is null when it does not exist.
+  function get(id) {
+    return request('GET', taskUrl(id)).then(function (res) {
+      if (res && res.status === 200) return { ok: true, task: res.body };
+      if (res && res.status === 404) return { ok: true, task: null };
+      return failure([UNREACHABLE]);
+    });
   }
 
   function remove(id) {
-    var tasks = window.TaskStorage.load();
-    var remaining = tasks.filter(function (t) { return t.id !== id; });
-    if (remaining.length === tasks.length) return false;
-    return window.TaskStorage.save(remaining);
+    return request('DELETE', taskUrl(id)).then(function (res) {
+      if (res && res.status === 204) return { ok: true };
+      if (res && res.status === 404) return failure(['Task not found']);
+      return failure([UNREACHABLE]);
+    });
   }
 
   window.TaskService = {
     STATUSES: STATUSES,
-    validate: validate,
     create: create,
     list: list,
     listInMonth: listInMonth,

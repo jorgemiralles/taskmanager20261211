@@ -2,7 +2,7 @@
   'use strict';
 
   var NOTIFY_MS = 3000;
-  var STORAGE_ERROR = 'Could not save changes. Storage may be full or disabled.';
+  var LOAD_ERROR = 'Could not load tasks';
 
   var views = {
     list: document.getElementById('view-list'),
@@ -11,6 +11,7 @@
   };
 
   var els = {
+    main: document.querySelector('main'),
     notification: document.getElementById('notification'),
     navList: document.getElementById('nav-list'),
     navCalendar: document.getElementById('nav-calendar'),
@@ -29,6 +30,7 @@
     newTaskCancel: document.getElementById('new-task-cancel'),
     titleField: document.getElementById('field-title'),
     form: document.getElementById('task-form'),
+    submitButton: document.querySelector('#task-form [type="submit"]'),
     formErrors: document.getElementById('form-errors'),
     formErrorList: document.getElementById('form-error-list'),
     statusSelect: document.getElementById('field-status'),
@@ -42,6 +44,8 @@
   var notifyTimer = null;
   var isFirstRender = true;
   var currentView = null;
+  // Incremented on every route change; a render that finishes after a newer one started is dropped.
+  var renderId = 0;
 
   // ---------- Helpers ----------
 
@@ -82,7 +86,8 @@
 
     // Moving between months keeps focus on the clicked control; the heading is aria-live.
     var stayingInCalendar = name === 'calendar' && currentView === 'calendar';
-    if (!isFirstRender && !stayingInCalendar) {
+    // Focus stays in the new task pop-up while it is open over the list.
+    if (!isFirstRender && !stayingInCalendar && !els.newTaskDialog.open) {
       var heading = views[name].querySelector('h1');
       if (heading) heading.focus();
     }
@@ -97,6 +102,17 @@
       } else {
         pair[0].removeAttribute('aria-current');
       }
+    });
+  }
+
+  // Runs load() and resolves to its result, or to null when a newer route has started since.
+  function loadForRender(load) {
+    var id = ++renderId;
+    els.main.setAttribute('aria-busy', 'true');
+    return load().then(function (result) {
+      if (id !== renderId) return null;
+      els.main.removeAttribute('aria-busy');
+      return result;
     });
   }
 
@@ -126,11 +142,20 @@
   // ---------- List view ----------
 
   function renderList() {
-    var tasks = window.TaskService.list();
+    return loadForRender(window.TaskService.list).then(function (result) {
+      if (result) showList(result);
+    });
+  }
+
+  function showList(result) {
+    var tasks = result.ok ? result.tasks : [];
     els.rows.textContent = '';
+
+    if (!result.ok) notify(result.errors[0], 'error');
 
     if (tasks.length === 0) {
       els.table.hidden = true;
+      els.emptyMessage.textContent = result.ok ? 'No tasks yet' : LOAD_ERROR;
       els.emptyMessage.hidden = false;
     } else {
       els.table.hidden = false;
@@ -163,6 +188,7 @@
     del.type = 'button';
     del.setAttribute('data-action', 'delete');
     del.setAttribute('data-id', task.id);
+    del.setAttribute('data-title', task.title);
     del.setAttribute('aria-label', 'Delete task ' + task.title);
     actionCell.appendChild(del);
 
@@ -215,25 +241,29 @@
 
   function onSubmit(event) {
     event.preventDefault();
+    if (els.submitButton.disabled) return;
     clearFormErrors();
 
     var f = els.form.elements;
-    var result = window.TaskService.create({
+    els.submitButton.disabled = true;
+    window.TaskService.create({
       title: f.title.value,
       date: f.date.value,
       description: f.description.value,
       status: f.status.value
+    }).then(function (result) {
+      els.submitButton.disabled = false;
+
+      if (!result.ok) {
+        showFormErrors(result.errors, result.fields);
+        return;
+      }
+
+      resetForm();
+      navigate('#/');
+      els.newTaskDialog.close();
+      notify('Task created', 'success');
     });
-
-    if (!result.ok) {
-      showFormErrors(result.errors, result.fields);
-      return;
-    }
-
-    resetForm();
-    navigate('#/');
-    els.newTaskDialog.close();
-    notify('Task created', 'success');
   }
 
   // ---------- Calendar view ----------
@@ -246,14 +276,25 @@
       if (requestedMonth !== undefined) history.replaceState(null, '', '#/calendar');
     }
 
+    return loadForRender(function () {
+      return window.TaskService.listInMonth(monthKey);
+    }).then(function (result) {
+      if (result) showCalendar(monthKey, result);
+    });
+  }
+
+  function showCalendar(monthKey, result) {
+    var calendar = window.TaskCalendar;
     var label = calendar.monthLabel(monthKey);
     els.calendarHeading.textContent = label;
     els.calendarCaption.textContent = label;
     els.calendarPrev.href = '#/calendar/' + calendar.addMonths(monthKey, -1);
     els.calendarNext.href = '#/calendar/' + calendar.addMonths(monthKey, 1);
 
+    if (!result.ok) notify(result.errors[0], 'error');
+
     var tasksByDate = {};
-    var tasks = window.TaskService.listInMonth(monthKey);
+    var tasks = result.ok ? result.tasks : [];
     tasks.forEach(function (task) {
       (tasksByDate[task.date] = tasksByDate[task.date] || []).push(task);
     });
@@ -268,6 +309,7 @@
       els.calendarWeeks.appendChild(tr);
     });
 
+    els.calendarEmpty.textContent = result.ok ? 'No tasks this month' : LOAD_ERROR;
     els.calendarEmpty.hidden = tasks.length > 0;
     showView('calendar');
   }
@@ -326,13 +368,20 @@
   // ---------- Detail view ----------
 
   function renderDetail(id) {
-    var task = window.TaskService.get(id);
-    if (!task) {
-      navigate('#/');
-      notify('Task not found', 'error');
-      return;
-    }
+    return loadForRender(function () {
+      return window.TaskService.get(id);
+    }).then(function (result) {
+      if (!result) return;
+      if (!result.ok || !result.task) {
+        navigate('#/');
+        notify(result.ok ? 'Task not found' : result.errors[0], 'error');
+        return;
+      }
+      showDetail(result.task);
+    });
+  }
 
+  function showDetail(task) {
     els.detailHeading.textContent = task.title;
     els.detailDate.textContent = task.date;
     els.detailStatus.textContent = task.status;
@@ -347,30 +396,32 @@
     }
 
     els.detailDelete.setAttribute('data-id', task.id);
+    els.detailDelete.setAttribute('data-title', task.title);
     els.detailDelete.setAttribute('aria-label', 'Delete task ' + task.title);
     showView('detail');
   }
 
   // ---------- Delete ----------
 
-  function deleteTask(id) {
-    var task = window.TaskService.get(id);
-    if (!task) {
-      navigate('#/');
-      notify('Task not found', 'error');
-      return;
-    }
+  // The title comes from the rendered button, so no extra request is needed to confirm.
+  function deleteTask(button) {
+    if (button.disabled) return;
+    var id = button.getAttribute('data-id');
+    var title = button.getAttribute('data-title');
 
-    var confirmed = window.confirm('Delete task "' + task.title + '"? This cannot be undone.');
+    var confirmed = window.confirm('Delete task "' + title + '"? This cannot be undone.');
     if (!confirmed) return;
 
-    if (!window.TaskService.remove(id)) {
-      notify(STORAGE_ERROR, 'error');
-      return;
-    }
-
-    navigate('#/');
-    notify('Task deleted', 'success');
+    button.disabled = true;
+    window.TaskService.remove(id).then(function (result) {
+      button.disabled = false;
+      if (!result.ok) {
+        notify(result.errors[0], 'error');
+        return;
+      }
+      navigate('#/');
+      notify('Task deleted', 'success');
+    });
   }
 
   // ---------- Init ----------
@@ -392,11 +443,11 @@
 
     els.rows.addEventListener('click', function (event) {
       var button = event.target.closest('[data-action="delete"]');
-      if (button) deleteTask(button.getAttribute('data-id'));
+      if (button) deleteTask(button);
     });
 
     els.detailDelete.addEventListener('click', function () {
-      deleteTask(els.detailDelete.getAttribute('data-id'));
+      deleteTask(els.detailDelete);
     });
 
     window.addEventListener('hashchange', route);

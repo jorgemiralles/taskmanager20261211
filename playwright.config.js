@@ -8,10 +8,14 @@ const testDir = defineBddConfig({
 });
 
 const PORT = 8000;
+// Generated tests of specs/api/api.feature: they need no browser and run once, in the `api` project.
+const API_TESTS = /specs[\\/]api[\\/]/;
 
 module.exports = defineConfig({
   testDir,
-  fullyParallel: true,
+  // All tests share one database that is emptied before each test, so run them one at a time.
+  fullyParallel: false,
+  workers: 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: [['list'], ['html', { open: 'never' }]],
@@ -20,13 +24,16 @@ module.exports = defineConfig({
     trace: 'on-first-retry',
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    { name: 'api', testMatch: API_TESTS },
+    { name: 'chromium', testIgnore: API_TESTS, use: { ...devices['Desktop Chrome'] } },
+    { name: 'firefox', testIgnore: API_TESTS, use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', testIgnore: API_TESTS, use: { ...devices['Desktop Safari'] } },
   ],
+  // The Node server serves both the web app and the API (needs PostgreSQL, see e2e/run.sh).
   webServer: {
-    command: `python3 -m http.server ${PORT}`,
-    url: `http://localhost:${PORT}`,
+    command: 'node server/src/index.js',
+    url: `http://localhost:${PORT}/api/tasks`,
+    env: { PORT: String(PORT) },
     reuseExistingServer: !process.env.CI,
   },
 });

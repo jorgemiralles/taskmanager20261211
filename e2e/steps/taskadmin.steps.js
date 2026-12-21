@@ -1,35 +1,57 @@
 // Step definitions for specs/start/taskadmin.feature (also shared by other features).
 const { expect } = require('@playwright/test');
 const { createBdd, test: base } = require('playwright-bdd');
+const { createPool } = require('../database');
 
-// `scenario` holds state shared between the steps of one scenario.
 const test = base.extend({
+  // `scenario` holds state shared between the steps of one scenario.
   scenario: async ({}, use) => {
-    await use({ seededTasks: [], taskToDelete: null });
+    await use({ seededTasks: [], taskToDelete: null, tasksByTitle: {}, lastTaskId: null });
   },
+  // One connection per worker to the database the server uses.
+  db: [
+    async ({}, use) => {
+      const pool = createPool();
+      await use(pool);
+      await pool.end();
+    },
+    { scope: 'worker' },
+  ],
+  // Every scenario starts with no tasks. The database is shared, so tests run one at a time.
+  emptyDatabase: [
+    async ({ db }, use) => {
+      await db.query('TRUNCATE tasks');
+      await use();
+    },
+    { auto: true },
+  ],
 });
 
 const { Given, When, Then } = createBdd(test);
 
-const STORAGE_KEY = 'taskadmin.tasks';
-
 // --- Helpers ---
 
-// Seeds through TaskService.create so seeded data passes the app's own validation.
-async function seedTasks(page, scenario, tasks) {
-  const errors = await page.evaluate((list) => {
-    return list.flatMap((task) => {
-      const result = window.TaskService.create(task);
-      return result.ok ? [] : result.errors;
-    });
-  }, tasks);
-  expect(errors, 'seeded tasks should be valid').toEqual([]);
+// Seeds through the API, so seeded data passes the same validation as user input.
+// `request` is an APIRequestContext (the `request` fixture or `page.request`).
+async function createTasks(request, scenario, tasks) {
+  for (const task of tasks) {
+    const response = await request.post('/api/tasks', { data: task });
+    expect(response.status(), `seeding ${JSON.stringify(task)}: ${await response.text()}`).toBe(201);
+    const created = await response.json();
+    scenario.tasksByTitle[task.title] = created;
+    scenario.lastTaskId = created.id;
+  }
   scenario.seededTasks.push(...tasks);
+}
+
+async function seedTasks(page, scenario, tasks) {
+  await createTasks(page.request, scenario, tasks);
   await page.reload();
 }
 
-async function storedTaskCount(page) {
-  return page.evaluate((key) => JSON.parse(localStorage.getItem(key) || '[]').length, STORAGE_KEY);
+async function storedTaskCount(db) {
+  const { rows } = await db.query('SELECT count(*)::int AS count FROM tasks');
+  return rows[0].count;
 }
 
 function taskRows(page) {
@@ -88,9 +110,13 @@ Given('a task titled {string} exists', async ({ page, scenario }, title) => {
   await seedTasks(page, scenario, [{ title, date: '2026-12-10', description: '', status: 'Pending' }]);
 });
 
-Given('no tasks exist', async ({ page }) => {
-  await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
+Given('no tasks exist', async ({ page, db }) => {
+  expect(await storedTaskCount(db)).toBe(0);
   await page.reload();
+});
+
+Given('the server cannot be reached', async ({ page }) => {
+  await page.route('**/api/**', (route) => route.abort());
 });
 
 // --- Actions ---
@@ -122,6 +148,10 @@ When('I click {string}', async ({ page }, name) => {
   if (VIEW_SHOWN_BY_LINK[name]) await expect(page.locator(VIEW_SHOWN_BY_LINK[name])).toBeVisible();
 });
 
+When('I reload the page', async ({ page }) => {
+  await page.reload();
+});
+
 When('I enter the title {string}', async ({ page }, title) => {
   await newTaskDialog(page).getByLabel('Title').fill(title);
 });
@@ -131,7 +161,12 @@ When('I press Escape', async ({ page }) => {
 });
 
 When('I view the task list', async ({ page }) => {
-  await page.goto('/#/');
+  // Going to the URL the page is already on does not reload or re-route, so reload instead.
+  if (new URL(page.url()).hash === '#/') {
+    await page.reload();
+  } else {
+    await page.goto('/#/');
+  }
   await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
 });
 
@@ -185,8 +220,14 @@ Then('I should see the error {string}', async ({ page }, message) => {
   await expect(page.getByRole('alert')).toContainText(message);
 });
 
-Then('the task should not be created', async ({ page }) => {
-  expect(await storedTaskCount(page)).toBe(0);
+Then('the task should not be created', async ({ db }) => {
+  expect(await storedTaskCount(db)).toBe(0);
+});
+
+Then('I should see the error notification {string}', async ({ page }, message) => {
+  const notification = page.getByRole('status');
+  await expect(notification).toHaveText(message);
+  await expect(notification).toHaveClass(/notification--error/);
 });
 
 Then('I should see the new task pop-up', async ({ page }) => {
@@ -259,4 +300,4 @@ Then('I should see the message {string}', async ({ page }, message) => {
   await expect(page.getByText(message, { exact: true })).toBeVisible();
 });
 
-module.exports = { test, seedTasks };
+module.exports = { test, seedTasks, createTasks };
