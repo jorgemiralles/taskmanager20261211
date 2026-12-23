@@ -55,7 +55,7 @@ and `spec.md`; a change to an existing feature edits that feature's files in pla
 ### New feature workflow
 
 Use the project skill `.claude/skills/new-feature-workflow` (`/new-feature-workflow`) for
-every new feature or behaviour change: branch → review existing stories → add or update the
+every new feature or behaviour change: worktree → review existing stories → add or update the
 `.feature` file → write `spec.md` → **user reviews and approves the specs** → build → run →
 add step definitions and run the E2E suite. Never write app code before the specs are
 approved.
@@ -202,8 +202,15 @@ No build step. Install dev tooling once for tests: `npm install` and
 ## Git workflow
 
 - Default branch: `main`.
-- Create a feature branch for changes (`git checkout -b <short-description>`); avoid committing
-  directly to `main` unless asked.
+- Work on each feature in its own git worktree and branch, keeping the main checkout on `main`:
+  `git fetch origin && git worktree add -b <short-description> .claude/worktrees/<short-description> origin/main`
+  (`.claude/worktrees/` is git-ignored). Avoid committing directly to `main` unless asked.
+- In a worktree, never check out `main` (it is checked out in the main folder, and git refuses
+  to check out one branch in two worktrees). Work on the worktree's own branch and bring in new
+  changes from `origin/main`: `git fetch origin && git merge origin/main`. Never rebase.
+- Worktrees share the PostgreSQL container and port 8000: run the server or E2E tests from one
+  worktree at a time (Playwright reuses a server already on port 8000 locally).
+- Remove a worktree once its branch is merged: `git worktree remove .claude/worktrees/<name>`.
 - Write commit messages in the imperative mood with a concise subject line (≤ 72 chars),
   followed by a blank line and an explanatory body when needed.
 - Commit or push only when asked.

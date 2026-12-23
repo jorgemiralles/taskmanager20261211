@@ -1,6 +1,6 @@
 ---
 name: new-feature-workflow
-description: Spec-first workflow for adding or changing a feature in the taskmanager app. Use when the user asks to create a new feature or change an existing behaviour: branch, update or add a Gherkin user story in specs/, write the technical spec, get the user's review, then build, run and add E2E tests.
+description: Spec-first workflow for adding or changing a feature in the taskmanager app. Use when the user asks to create a new feature or change an existing behaviour: create a git worktree, update or add a Gherkin user story in specs/, write the technical spec, get the user's review, then build, run and add E2E tests.
 ---
 
 # New feature workflow
@@ -8,11 +8,29 @@ description: Spec-first workflow for adding or changing a feature in the taskman
 Specs under `specs/` are the source of truth (see `AGENTS.md`). Follow these steps in order.
 Do not skip the review gate in step 5.
 
-## 1. Create a branch
+## 1. Create a worktree
 
-- Check `git status`; if the tree is dirty, ask the user how to handle it before continuing.
-- From an up-to-date `main`, create a branch: `git checkout -b <short-feature-name>`
-  (kebab-case, e.g. `edit-task`, `filter-by-status`).
+Each feature gets its own git worktree, so the main checkout stays on `main` and several
+features can be in progress at once without switching branches.
+
+- Pick a kebab-case feature name, e.g. `edit-task`, `filter-by-status`. It names both the
+  branch and the worktree folder.
+- From the main checkout, update `main` without checking it out:
+  `git fetch origin main` (skip if there is no `origin`).
+- Create the worktree and its branch from `main`:
+  `git worktree add -b <feature-name> .claude/worktrees/<feature-name> origin/main`
+  (use `main` instead of `origin/main` when there is no remote). `.claude/worktrees/` is
+  git-ignored. If the branch or folder already exists, ask the user whether to reuse it.
+- Do every later step **inside the worktree** (`cd .claude/worktrees/<feature-name>`, or the
+  `EnterWorktree` tool when available). Never edit files of the feature in the main checkout.
+- In the worktree, never check out `main`: stay on the feature branch. To bring in new
+  changes, run `git fetch origin && git merge origin/main`. Never rebase.
+- Dependencies are per worktree: run `npm install --no-bin-links` and
+  `npm install --no-bin-links --prefix server` there (`e2e/run.sh` does this automatically).
+- All worktrees share one PostgreSQL container (`server/compose.yaml`, port 5432) and port
+  8000. Run the server or E2E tests from **one worktree at a time**: the tests empty the
+  `tasks` table, and Playwright reuses any server already on port 8000 locally, so a server
+  started from another worktree would be tested instead of this one. Stop other servers first.
 
 ## 2. Review existing user stories
 
@@ -60,7 +78,7 @@ If the feature changes project scope or structure, also update `AGENTS.md` accor
 
 ## 5. Ask the user to review — STOP HERE
 
-Present a short summary: branch name, `.feature` file(s) added/changed (list the scenarios),
+Present a short summary: branch name and worktree path, `.feature` file(s) added/changed (list the scenarios),
 and the `spec.md` path with key decisions and open questions. Ask the user to review both
 files and **wait for explicit approval** before writing any app code. Apply requested changes
 and ask again until approved.
@@ -94,5 +112,10 @@ and ask again until approved.
 
 ## Finish
 
-Summarise what changed and the test results. Commit or push only if the user asks
-(imperative commit subject ≤ 72 chars, one logical change per commit).
+Summarise what changed, the test results and the worktree path. Commit or push only if the
+user asks (imperative commit subject ≤ 72 chars, one logical change per commit), from inside
+the worktree.
+
+Once the branch is merged (or abandoned) and the user agrees, clean up from the main checkout:
+`git worktree remove .claude/worktrees/<feature-name>` then `git branch -d <feature-name>`.
+Never remove a worktree with uncommitted changes without asking.
